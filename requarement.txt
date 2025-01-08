@@ -20,3 +20,7 @@ itsdangerous
 alembic
 python-dotenv
 asgiref
+pyotp
+requests
+werkzeug
+qrcode
