@@ -2,10 +2,10 @@ from sqlmodel import SQLModel, Field, Relationship
 from typing import Optional, List
 from datetime import datetime
 
-class UserBranch(SQLModel, table=True):
-    __tablename__ = "user_branch"
-    user_id: int = Field(foreign_key="user.id", primary_key=True)
-    branch_id: int = Field(foreign_key="branch.id", primary_key=True)
+# class UserBranch(SQLModel, table=True):
+#     __tablename__ = "user_branch"
+#     user_id: int = Field(foreign_key="user.id", primary_key=True)
+#     branch_id: int = Field(foreign_key="branch.id", primary_key=True)
 
 class User(SQLModel, table=True):
     __tablename__ = 'user'

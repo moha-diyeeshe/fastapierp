@@ -1,14 +1,42 @@
 from typing import Optional
 from datetime import datetime
-from pydantic import BaseModel, Field
-
+from pydantic import BaseModel, Field, field_validator
+import re
 
 class UserCreateModel(BaseModel):
     username: Optional[str] = Field(default=None, max_length=24)
-    phone: Optional[str] = Field(default=None, max_length=15)
+    phone: Optional[str] = Field(default=None, min_length=12, max_length=12)
     email: Optional[str] = Field(default=None, max_length=255)
     password: str = Field(default='', max_length=255)
     scm_request: bool = Field(default=False, alias='scm_request')
+
+    @field_validator("phone")
+    def validate_phone(cls, value):
+        if value is None:
+            return value  # Allow `None` if the field is optional
+        # Ensure the phone number contains only digits
+        if not value.isdigit():
+            raise ValueError("Phone number must contain only numeric digits (0-9).")
+        allowed_prefixes = [str(prefix) for prefix in range(25260, 25281)]  # List of allowed prefixes
+        if not any(value.startswith(prefix) for prefix in allowed_prefixes):
+            raise ValueError(
+                f"Phone number must start with one of the following prefixes: {', '.join(allowed_prefixes)}")
+        return value
+
+    @field_validator("email")
+    def validate_email(cls, value):
+        if value is None:
+            return value  # Allow `None` if the field is optional
+
+        # Ensure the email contains "@" and "."
+        if "@" not in value or "." not in value:
+            raise ValueError("Email must contain both '@' and '.' symbols.")
+        # Ensure the email contains only valid characters
+        allowed_characters_regex = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
+        if not re.match(allowed_characters_regex, value):
+            raise ValueError("Email contains invalid characters. Only letters, numbers, '@', '.', '_', '+', and '-' are allowed.")
+
+        return value
 
     model_config = {
         "from_attributes": True,  # Enables working with ORM objects

@@ -21,14 +21,10 @@ class UserService:
         filters = []
         if phone:
             filters.append(User.phone == phone)
-            logging.info(f"phone: ${phone}")
         if username:
             filters.append(User.username == username)
-            logging.info(f"username: ${username}")
         if email:
             filters.append(User.email == email)
-            logging.info(f"email: ${email}")
-        logging.info(f"filters: ${or_(*filters)}")
         # Combine filters using `or_`
         statement = select(User).where(or_(*filters))
         # statement = select(User).where(User.phone == phone)
@@ -47,8 +43,6 @@ class UserService:
             email: Optional[str] = None
     ):
         user = await self.get_user_by_phone(session, username, phone, email)
-
-        logging.info(user)
         return True if user is not None else False
 
 

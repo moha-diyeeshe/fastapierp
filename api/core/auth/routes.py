@@ -68,8 +68,7 @@ async def send_mail(emails: EmailModel, token_details: dict = Depends(AccessToke
 async def create_user_account(user_data: UserCreateModel, session: AsyncSession = Depends(get_session)):
     """
     Create user account using phone, email and password.
-    params:
-        user_data: UserCreateModel
+    params: user_data: UserCreateModel
     """
     phone = user_data.phone
     email = user_data.email
