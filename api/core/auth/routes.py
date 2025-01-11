@@ -13,7 +13,7 @@ from config import Config
 from api.db.main import get_session
 from api.db.redis import add_jti_to_blocklist
 from api.utility.errors import UserAlreadyExists, UserNotFound, InvalidCredentials, InvalidToken, \
-    InvalidTokenCredentials
+    InvalidTokenCredentials, EmailAlreadyExists, PhoneAlreadyExists
 from api.utility.sms import HormuudSMS
 from api.utility.dependencies import (
     AccessTokenBearer,
@@ -27,7 +27,7 @@ from .schemas import (
     UserLoginModel,
     EmailModel,
     PasswordResetRequestModel,
-    PasswordResetConfirmModel, UserTotpModel,
+    PasswordResetConfirmModel, UserTotpModel, UserModel,
 )
 from .service import UserService
 from api.utility.utils import (
@@ -37,7 +37,7 @@ from api.utility.utils import (
     create_url_safe_token,
     decode_url_safe_token, verify_check_password,
 )
-from ..utility.totp import TOTPService
+from ...utility.totp import TOTPService
 
 auth_router = APIRouter()
 user_service = UserService()
@@ -65,20 +65,23 @@ async def send_mail(emails: EmailModel, token_details: dict = Depends(AccessToke
 
 
 @auth_router.post("/signup", status_code=status.HTTP_201_CREATED)
-async def create_user_account(
-        user_data: UserCreateModel,
-        bg_tasks: BackgroundTasks,
-        session: AsyncSession = Depends(get_session),
-):
+async def create_user_account(user_data: UserCreateModel, session: AsyncSession = Depends(get_session)):
     """
-    Create user account using email, username, first_name, last_name
+    Create user account using phone, email and password.
     params:
         user_data: UserCreateModel
     """
+    phone = user_data.phone
     email = user_data.email
+    username = user_data.username
 
-    user_exists = await user_service.user_exists(email, session)
-
+    user_exists = await user_service.user_exists( session,username=username)
+    phone_exists = await user_service.user_exists( session,phone=phone)
+    email_exists = await user_service.user_exists( session,email=email)
+    if phone_exists:
+        raise PhoneAlreadyExists()
+    if email_exists:
+        raise EmailAlreadyExists()
     if user_exists:
         raise UserAlreadyExists()
 
@@ -100,7 +103,10 @@ async def create_user_account(
 
     return {
         "message": "Account Created! Check email to verify your account",
-        "user": new_user,
+        "username": new_user.username,
+        "phone":new_user.phone,
+        "email": user_data.email,
+        "scm_request": new_user.scm_request,
     }
 
 
@@ -131,40 +137,38 @@ async def verify_user_account(token: str, session: AsyncSession = Depends(get_se
 
 @auth_router.post("/login")
 async def login_users(login_data: UserLoginModel, session: AsyncSession = Depends(get_session)):
-    email = login_data.email
+    phone = login_data.phone
     password = login_data.password
-
-    user = await user_service.get_user_by_email(email, session)
-
+    user = await user_service.get_user_by_email(phone, session)
     if user is not None:
-        password_valid = verify_check_password(user.password, password)
+        password_valid = verify_check_password(user.password_hash, password)
         if password_valid:
             # secret = totp_service.generate_user_secret()
             # user = await user_service.update_user_session_token(user.id,secret, session)
             totp = totp_service.generate_otp(user.session_token)
-            response = hormuud_sms.send_sms(phone_number="0616664062", message="Your OTP is " + str(totp['OTP']))
+            response = hormuud_sms.send_sms(phone_number=user.phone, message="Your OTP is " + str(totp['OTP']))
+            if response['ResponseCode'] == '200':
+                return JSONResponse(
+                    content={
+                        "message": "Enter the OTP:",
+                        "expire at": totp['expires_at'],
+                        "OTP": totp['OTP'],
+                        "user": {
+                            "email": user.email,
+                            "id": str(user.id)
+                        },
+                    }
+                )
             logging.info(response)
-            return JSONResponse(
-                content={
-                    "message": "Enter the OTP:",
-                    "expire at": totp['expires_at'],
-                    "OTP": totp['OTP'],
-                    "user": {
-                        "email": user.email,
-                        "id": str(user.id)
-                    },
-                }
-            )
-
     raise InvalidCredentials()
 
 
 @auth_router.post("/totp")
 async def verify_users_otp(login_data: UserTotpModel, session: AsyncSession = Depends(get_session)):
-    email = login_data.email
+    phone = login_data.phone
     totp = login_data.totp_code
 
-    user = await user_service.get_user_by_email(email, session)
+    user = await user_service.get_user_by_email(phone, session)
 
     if user is not None:
         # totp_valid = verify_otp(user.session_token,totp)
@@ -173,13 +177,18 @@ async def verify_users_otp(login_data: UserTotpModel, session: AsyncSession = De
             access_token = create_access_token(
                 user_data={
                     "email": user.email,
+                    "phone": user.phone,
                     "user_id": str(user.id),
                     "role": user.username,
                 }
             )
 
             refresh_token = create_access_token(
-                user_data={"email": user.email, "user_uid": str(user.id)},
+                user_data={
+                    "email": user.email,
+                    "phone": user.phone,
+                    "user_uid": str(user.id)
+                    },
                 refresh=True,
                 expiry=timedelta(seconds=REFRESH_TOKEN_EXPIRY),
             )
@@ -190,6 +199,7 @@ async def verify_users_otp(login_data: UserTotpModel, session: AsyncSession = De
                     "access_token": access_token,
                     "refresh_token": refresh_token,
                     "user": {
+                        "phone": user.phone,
                         "email": user.email,
                         "id": str(user.id)
                     },
@@ -233,10 +243,12 @@ async def get_new_access_token(token_details: dict = Depends(RefreshTokenBearer(
     raise InvalidToken
 
 
-@auth_router.get("/me")  # response_model=UserBooksModel
+@auth_router.get("/me",response_model=UserModel)  # response_model=UserBooksModel
 async def get_current_user(user=Depends(get_current_user)):
-    response = hormuud_sms.send_sms(phone_number="0616664062", message="Your OTP is 123456")
-    logging.info(response)
+    # Convert user to UserModel
+    # user_model = UserModel(**user.__dict__)
+    #user_model = UserModel.model_dump(user)  # Use this if `user` is an ORM object
+    # Alternatively, use UserModel(**user.__dict__) for custom objects
     return user
 
 

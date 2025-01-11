@@ -40,15 +40,30 @@ class UserAlreadyExists(BooklyException):
     pass
 
 
+class PhoneAlreadyExists(BooklyException):
+    """User has provided an email for a user who exists during sign up."""
+
+    pass
+
+
+class EmailAlreadyExists(BooklyException):
+    """User has provided an email for a user who exists during sign up."""
+
+    pass
+
+
 class InvalidCredentials(BooklyException):
     """User has provided wrong email or password during log in."""
 
     pass
 
+
 class InvalidTokenCredentials(BooklyException):
     """User has provided wrong email or password during log in."""
 
     pass
+
+
 class InsufficientPermission(BooklyException):
     """User does not have the neccessary permissions to perform an action."""
 
@@ -98,12 +113,33 @@ def register_all_errors(app: FastAPI):
         create_exception_handler(
             status_code=status.HTTP_403_FORBIDDEN,
             initial_detail={
-                "message": "User with email already exists",
+                "message": "UserName already exists",
                 "error_code": "user_exists",
             },
         ),
     )
 
+    app.add_exception_handler(
+        PhoneAlreadyExists,
+        create_exception_handler(
+            status_code=status.HTTP_403_FORBIDDEN,
+            initial_detail={
+                "message": "Phone already exists",
+                "error_code": "phone_exists",
+            },
+        ),
+    )
+
+    app.add_exception_handler(
+        EmailAlreadyExists,
+        create_exception_handler(
+            status_code=status.HTTP_403_FORBIDDEN,
+            initial_detail={
+                "message": "Email already exists",
+                "error_code": "Email_exists",
+            },
+        ),
+    )
     app.add_exception_handler(
         UserNotFound,
         create_exception_handler(

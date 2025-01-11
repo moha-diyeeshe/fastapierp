@@ -7,10 +7,10 @@ from fastapi.security.http import HTTPAuthorizationCredentials
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from api.db.main import get_session
-from api.auth.models import User as Users
+from api.core.auth.models import User as Users
 from api.db.redis import token_in_blocklist
 
-from api.auth.service import UserService
+from api.core.auth.service import UserService
 from .utils import decode_token
 from api.utility.errors import (
     InvalidToken,
@@ -70,9 +70,9 @@ async def get_current_user(
         token_details: dict = Depends(AccessTokenBearer()),
         session: AsyncSession = Depends(get_session),
 ):
-    user_email = token_details["user"]["email"]
+    user_phone = token_details["user"]["phone"]
 
-    user = await user_service.get_user_by_email(user_email, session)
+    user = await user_service.get_user_by_email(user_phone, session)
 
     return user
 
