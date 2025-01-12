@@ -4,6 +4,9 @@ from api.db.main import init_db
 from api.utility.errors import register_all_errors
 from api.utility.middleware import register_middleware
 from api.core.auth.routes import auth_router
+
+from api.core.roles.routes import role_router
+from api.core.permissions.routes import permission_router
 # from book.routers import book_router
 # from reviews.routes import review_router
 # from tags.routes import tags_router
@@ -32,6 +35,8 @@ register_all_errors(app)
 register_middleware(app)
 
 app.include_router(auth_router, prefix=f"{version_prefix}/auth", tags=["auth"])
+app.include_router(role_router, prefix=f"{version_prefix}/roles", tags=["Roles"])
+app.include_router(permission_router, prefix=f"{version_prefix}/permission", tags=["Permissions"])
 # app.include_router(book_router, prefix=f"{version_prefix}/books", tags=["books"])
 # app.include_router(review_router, prefix=f"{version_prefix}/reviews", tags=["reviews"])
 # app.include_router(tags_router, prefix=f"{version_prefix}/tags", tags=["tags"])

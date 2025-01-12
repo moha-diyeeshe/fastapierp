@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 import logging
 
+from api.core.roles.schemas import AssignRolesSchema
 import pyotp
 from fastapi import APIRouter, Depends, status, BackgroundTasks
 from fastapi.exceptions import HTTPException
@@ -323,7 +324,36 @@ async def reset_account_password(
     )
 
 
-@auth_router.get("/users",response_model=list[UserModel])
+@auth_router.get("/users", response_model=list[UserModel])
 async def get_users(session: AsyncSession = Depends(get_session)):
-    users = await user_service.get_all_users(session)
-    return users
+    # Fetch users with their roles using eager loading
+    users = await user_service.get_all_users_with_roles(session)
+    return [UserModel.from_orm(user) for user in users]
+
+
+
+
+
+
+@auth_router.post("/assign-roles", response_model=UserModel, status_code=status.HTTP_200_OK)
+async def assign_roles(
+    assign_data: AssignRolesSchema,
+    session: AsyncSession = Depends(get_session),
+):
+    """
+    Assign roles to a user.
+
+    Args:
+        assign_data (AssignRolesSchema): User ID and list of Role IDs.
+        session (AsyncSession): Database session.
+
+    Returns:
+        UserModel: The updated user with roles assigned.
+    """
+    user = await user_service.assign_roles_to_user(
+        session=session, user_id=assign_data.user_id, role_ids=assign_data.role_ids
+    )
+    return user
+
+
+

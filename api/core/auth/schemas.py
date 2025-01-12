@@ -1,5 +1,6 @@
 from typing import Optional
 from datetime import datetime
+from api.core.roles.schemas import RoleModel
 from pydantic import BaseModel, Field, field_validator
 import re
 
@@ -76,6 +77,7 @@ class UserModel(BaseModel):
     dept_approve_role_id: Optional[int] = Field(default=None)
     division_approve_role_id: Optional[int] = Field(default=None)
     scm_request: bool = Field(default=False, alias='scm_request')
+    roles: list[RoleModel]=[]
 
     model_config = {
         "from_attributes": True,  # Enables working with ORM objects
@@ -136,3 +138,14 @@ class PasswordResetRequestModel(BaseModel):
 class PasswordResetConfirmModel(BaseModel):
     new_password: str
     confirm_new_password: str
+
+
+
+
+
+
+
+
+
+
+

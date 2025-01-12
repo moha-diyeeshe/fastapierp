@@ -21,6 +21,10 @@ async def init_db():
         await conn.run_sync(SQLModel.metadata.create_all)
 
 
+
+
+
+
 async def get_session() -> AsyncSession:
     """Dependency to provide the session object"""
     async with async_session() as session:
