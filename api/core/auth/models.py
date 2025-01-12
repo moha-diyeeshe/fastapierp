@@ -1,3 +1,4 @@
+from api.core.roles.models import Role, UserRoleLink
 from sqlmodel import SQLModel, Field, Relationship
 from typing import Optional, List
 from datetime import datetime
@@ -23,6 +24,7 @@ class User(SQLModel, table=True):
     last_sign_in_ip: Optional[str] = Field(default=None, max_length=45)
     session_token: Optional[str] = Field(default=None, max_length=100, index=True)
     user_id: Optional[str] = Field(default=None, max_length=4, unique=True, index=True)
+    roles: List["Role"] = Relationship(link_model=UserRoleLink)
     # employee_id: Optional[int] = Field(default=None, foreign_key="employee.id")
     # branch_id: Optional[int] = Field(default=None, foreign_key="branch.id")
     # dept_approve_role_id: Optional[int] = Field(default=None, foreign_key="role.id")
