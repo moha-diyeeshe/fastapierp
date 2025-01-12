@@ -321,3 +321,9 @@ async def reset_account_password(
         content={"message": "Error occured during password reset."},
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
     )
+
+
+@auth_router.get("/users",response_model=list[UserModel])
+async def get_users(session: AsyncSession = Depends(get_session)):
+    users = await user_service.get_all_users(session)
+    return users

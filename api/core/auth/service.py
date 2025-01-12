@@ -86,3 +86,7 @@ class UserService:
         await session.refresh(user)
 
         return user
+    async def get_all_users(self, session: AsyncSession):
+        result = await session.exec(select(User))
+        users = result.all()
+        return users
