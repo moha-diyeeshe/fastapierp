@@ -429,8 +429,7 @@ async def assign_roles_to_user(
     Returns:
         AssignRolesResponseModel: Details about the newly and previously assigned roles.
     """
-    logging.info(f"Assigning roles {role_ids} to user {
-                 user_id} with lone assignment")
+    logging.info(f"Assigning roles {role_ids} to user {user_id} with lone assignment")
 
     # Validate user existence
     user = await user_service.get_user_by_id(session, user_id)
@@ -473,8 +472,7 @@ async def assign_roles_to_user(
     # Assign new roles
     await user_service.assign_roles(session, user_id, new_role_ids)
 
-    logging.info(f"Roles {new_role_ids} successfully assigned to user {
-                 user.username}")
+    logging.info(f"Roles {new_role_ids} successfully assigned to user {user.username}")
 
     return AssignRolesResponseModel(
         message="Roles assigned successfully.",

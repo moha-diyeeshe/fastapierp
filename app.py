@@ -8,6 +8,7 @@ from api.core.menu.routes import menus_router
 
 from api.core.roles.routes import role_router
 from api.core.permissions.routes import permission_router
+from api.core.user_logs.routes import user_logs_router
 # from book.routers import book_router
 # from reviews.routes import review_router
 # from tags.routes import tags_router
@@ -37,6 +38,7 @@ register_middleware(app)
 
 app.include_router(auth_router, prefix=f"{version_prefix}/auth", tags=["auth"])
 app.include_router(menus_router, prefix=f"{version_prefix}", tags=["Menus"])
+app.include_router(user_logs_router, prefix=f"{version_prefix}", tags=["UserLogs"])
 app.include_router(role_router, prefix=f"{version_prefix}/roles", tags=["Roles"])
 app.include_router(permission_router, prefix=f"{version_prefix}/permission", tags=["Permissions"])
 # app.include_router(book_router, prefix=f"{version_prefix}/books", tags=["books"])
