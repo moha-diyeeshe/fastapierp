@@ -13,7 +13,9 @@ class Menu(SQLModel, table=True):
     url: str = Field(max_length=255)
     sort_by: int
     created_at: datetime = Field(default_factory=datetime.utcnow)
+
     updated_at: datetime = Field(default_factory=datetime.utcnow, nullable=True)
 
     # Menus → Permissions (One-to-Many)
     permissions: List["Permission"] = Relationship(back_populates="menu")
+
