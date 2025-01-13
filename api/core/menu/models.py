@@ -1,5 +1,5 @@
-from sqlmodel import SQLModel, Field
-from typing import Optional
+from sqlmodel import Relationship, SQLModel, Field
+from typing import List, Optional
 from datetime import datetime
 
 
@@ -14,3 +14,4 @@ class Menu(SQLModel, table=True):
     sort_by: int
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow, nullable=True)
+    permissions: List["Permission"] = Relationship(back_populates="menu")
