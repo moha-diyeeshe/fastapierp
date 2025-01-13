@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import List, Optional
 from datetime import datetime
 from api.core.roles.schemas import RoleModel
 from pydantic import BaseModel, Field, field_validator
@@ -58,58 +58,84 @@ class UserCreateModel(BaseModel):
     }
 
 
+# class UserModel(BaseModel):
+#     active: bool = Field(default=True, alias='is_active')
+#     username: Optional[str] = Field(default=None, max_length=24)
+#     phone: Optional[str] = Field(default=None, max_length=15)
+#     is_verified: bool = Field(default=False)
+#     email: Optional[str] = Field(default=None, max_length=255)
+#     password: str = Field(default='', max_length=255)
+#     sign_in_count: int = Field(default=0)
+#     current_sign_in_on: Optional[datetime] = Field(default=None)
+#     current_sign_in_ip: Optional[str] = Field(default=None, max_length=45)
+#     last_sign_in_on: Optional[datetime] = Field(default=None)
+#     last_sign_in_ip: Optional[str] = Field(default=None, max_length=45)
+#     session_token: Optional[str] = Field(default=None, max_length=100)
+#     user_id: Optional[str] = Field(default=None, max_length=4)
+#     employee_id: Optional[int] = Field(default=None)
+#     branch_id: Optional[int] = Field(default=None)
+#     dept_approve_role_id: Optional[int] = Field(default=None)
+#     division_approve_role_id: Optional[int] = Field(default=None)
+#     scm_request: bool = Field(default=False, alias='scm_request')
+#     roles: list[RoleModel]=[]
+
+#     model_config = {
+#         "from_attributes": True,  # Enables working with ORM objects
+#         "populate_by_name": True,  # Enables alias support
+#         "json_schema_extra": {  # Adds extra metadata for JSON Schema
+#             "title": "User Schema",
+#             "description": "Schema representing a user in the system.",
+#             "examples": [
+#                 {
+#                     "active": True,
+#                     "username": "john_doe",
+#                     "phone": "+1234567890",
+#                     "is_verified": True,
+#                     "email": "john.doe@example.com",
+#                     "password": "hashed_password",
+#                     "sign_in_count": 5,
+#                     "current_sign_in_on": "2023-10-01T12:00:00",
+#                     "current_sign_in_ip": "192.168.1.1",
+#                     "last_sign_in_on": "2023-09-30T12:00:00",
+#                     "last_sign_in_ip": "192.168.1.2",
+#                     "session_token": "abc123xyz",
+#                     "user_id": "U123",
+#                     "employee_id": 101,
+#                     "branch_id": 2,
+#                     "dept_approve_role_id": 3,
+#                     "division_approve_role_id": 4,
+#                     "scm_request": False
+#                 }
+#             ]
+#         }
+#     }
+
+
+
+
 class UserModel(BaseModel):
     active: bool = Field(default=True, alias='is_active')
-    username: Optional[str] = Field(default=None, max_length=24)
-    phone: Optional[str] = Field(default=None, max_length=15)
-    is_verified: bool = Field(default=False)
-    email: Optional[str] = Field(default=None, max_length=255)
-    password: str = Field(default='', max_length=255)
-    sign_in_count: int = Field(default=0)
-    current_sign_in_on: Optional[datetime] = Field(default=None)
-    current_sign_in_ip: Optional[str] = Field(default=None, max_length=45)
-    last_sign_in_on: Optional[datetime] = Field(default=None)
-    last_sign_in_ip: Optional[str] = Field(default=None, max_length=45)
-    session_token: Optional[str] = Field(default=None, max_length=100)
-    user_id: Optional[str] = Field(default=None, max_length=4)
-    employee_id: Optional[int] = Field(default=None)
-    branch_id: Optional[int] = Field(default=None)
-    dept_approve_role_id: Optional[int] = Field(default=None)
-    division_approve_role_id: Optional[int] = Field(default=None)
-    scm_request: bool = Field(default=False, alias='scm_request')
-    roles: list[RoleModel]=[]
+    username: Optional[str] = None
+    phone: Optional[str] = None
+    is_verified: bool = False
+    email: Optional[str] = None
+    password: Optional[str] = None
+    sign_in_count: int = 0
+    current_sign_in_on: Optional[datetime] = None
+    current_sign_in_ip: Optional[str] = None
+    last_sign_in_on: Optional[datetime] = None
+    last_sign_in_ip: Optional[str] = None
+    session_token: Optional[str] = None
+    user_id: Optional[str] = None
+    employee_id: Optional[int] = None
+    branch_id: Optional[int] = None
+    dept_approve_role_id: Optional[int] = None
+    division_approve_role_id: Optional[int] = None
+    scm_request: bool = False
+    roles: List[RoleModel] = []  # Nested roles with permissions
 
-    model_config = {
-        "from_attributes": True,  # Enables working with ORM objects
-        "populate_by_name": True,  # Enables alias support
-        "json_schema_extra": {  # Adds extra metadata for JSON Schema
-            "title": "User Schema",
-            "description": "Schema representing a user in the system.",
-            "examples": [
-                {
-                    "active": True,
-                    "username": "john_doe",
-                    "phone": "+1234567890",
-                    "is_verified": True,
-                    "email": "john.doe@example.com",
-                    "password": "hashed_password",
-                    "sign_in_count": 5,
-                    "current_sign_in_on": "2023-10-01T12:00:00",
-                    "current_sign_in_ip": "192.168.1.1",
-                    "last_sign_in_on": "2023-09-30T12:00:00",
-                    "last_sign_in_ip": "192.168.1.2",
-                    "session_token": "abc123xyz",
-                    "user_id": "U123",
-                    "employee_id": 101,
-                    "branch_id": 2,
-                    "dept_approve_role_id": 3,
-                    "division_approve_role_id": 4,
-                    "scm_request": False
-                }
-            ]
-        }
-    }
-
+    class Config:
+        orm_mode = True
 
 class UserBooksModel(UserModel):
     pass
@@ -145,7 +171,16 @@ class PasswordResetConfirmModel(BaseModel):
 
 
 
+class AssignRolesResponseModel(BaseModel):
+    message: str
+    new_roles: List[str] = []  # Default to an empty list
+    # existing_roles: List[str] = []  # Default to an empty list
 
-
-
-
+    class Config:
+        schema_extra = {
+            "example": {
+                "message": "Roles assigned successfully.",
+                "new_roles": ["Admin", "Editor"],
+                "existing_roles": ["Viewer"]
+            }
+        }

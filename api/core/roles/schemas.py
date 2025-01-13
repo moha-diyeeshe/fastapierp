@@ -1,4 +1,5 @@
 from typing import List, Optional
+from api.core.permissions.schemas import PermissionModel
 from pydantic import BaseModel, Field
 
 
@@ -22,19 +23,10 @@ class RoleCreateModel(BaseModel):
 class RoleModel(BaseModel):
     id: int
     name: str
-    description: Optional[str]
+    permissions: List[PermissionModel] = []  # Permissions are nested here
 
-    model_config = {
-        "from_attributes": True,
-        "json_schema_extra": {
-            "title": "Role Schema",
-            "description": "Schema representing a role in the system.",
-            "examples": [
-                {"id": 1, "name": "Admin", "description": "Administrator role"},
-                {"id": 2, "name": "Editor", "description": "Content editor role"},
-            ],
-        },
-    }
+    class Config:
+        orm_mode = True
 
 
 class RoleUpdateModel(BaseModel):
@@ -85,5 +77,29 @@ class AssignRolesSchema(BaseModel):
             "example": {
                 "user_id": 1,
                 "role_ids": [1, 2, 3]  # List of role IDs to assign to the user
+            }
+        }
+
+
+
+
+
+
+class AssignPermissionsSchema(BaseModel):
+    role_id: int
+    permission_ids: List[int]
+
+
+class AssignPermissionsResponseModel(BaseModel):
+    message: str
+    new_permissions: List[str]
+    # existing_permissions: List[str]
+
+    class Config:
+        schema_extra = {
+            "example": {
+                "message": "Permissions assigned successfully.",
+                "new_permissions": ["View Dashboard", "Edit Users"],
+                "existing_permissions": ["Delete Records"],
             }
         }

@@ -1,174 +1,114 @@
-import logging
-from api.core.auth.models import User
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
-from fastapi import HTTPException, status
-from typing import List, Optional, Dict, Any
-from .schemas import RoleCreateModel, RoleUpdateModel
+from sqlalchemy.sql import delete
+from typing import List, Optional
+from api.core.permissions.models import Permission, RolePermissionLink
 from .models import Role
 
 
 class RoleService:
+    async def get_role_by_id(self, session: AsyncSession, role_id: int) -> Optional[Role]:
+        """
+        Fetch a role by its ID.
+        """
+        return await session.get(Role, role_id)
+
     async def get_role_by_name(self, session: AsyncSession, name: str) -> Optional[Role]:
         """
-        Retrieve a role by its name.
-
-        Args:
-            session (AsyncSession): Database session.
-            name (str): The name of the role.
-
-        Returns:
-            Role: The role object if found, else None.
+        Fetch a role by its name.
         """
-        query = select(Role).where(Role.name == name)
-        result = await session.exec(query)
-        return result.first()
-
-    async def create_role(self, session: AsyncSession, role_data: RoleCreateModel) -> Role:
-        """
-        Create a new role.
-
-        Args:
-            session (AsyncSession): Database session.
-            role_data (RoleCreateModel): Data for creating a new role.
-
-        Raises:
-            HTTPException: If a role with the same name already exists.
-
-        Returns:
-            Role: The newly created role object.
-        """
-        existing_role = await self.get_role_by_name(session, role_data.name)
-        if existing_role:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Role with this name already exists"
-            )
-        role = Role(**role_data.model_dump())
-        session.add(role)
-        await session.commit()
-        await session.refresh(role)
-        return role
-
-
-
+        statement = select(Role).where(Role.name == name)
+        result = await session.execute(statement)
+        return result.scalar_one_or_none()
 
     async def get_all_roles(
-        self, session: AsyncSession, query: Optional[str] = None, limit: int = 10, offset: int = 0
-    ) -> Dict[str, Any]:
+        self, session: AsyncSession, query: Optional[str] = None
+    ) -> List[Role]:
         """
-        Retrieve all roles with optional filtering and pagination.
-
-        Args:
-            session (AsyncSession): Database session.
-            query (Optional[str]): Search query to filter roles by name.
-            limit (int): The maximum number of roles to return. Use -1 for no limit. Default is 10.
-            offset (int): The number of roles to skip before starting to collect the result set.
-
-        Returns:
-            dict: A dictionary containing the roles and pagination details.
+        Fetch all roles optionally filtered by a query string.
         """
-        # Base query
         statement = select(Role)
-
-        # Apply search query if provided
         if query:
             statement = statement.where(Role.name.ilike(f"%{query}%"))
+        result = await session.execute(statement)
+        return result.scalars().all()
 
-        # Get total count before pagination
-        total_result = await session.exec(statement)
-        total_roles = total_result.all()
-        total = len(total_roles)
-
-        # Apply pagination only if limit is not -1
-        if limit != -1:
-            roles = total_roles[offset: offset + limit]
-        else:
-            roles = total_roles
-
-        # Return roles with pagination metadata
-        return {
-            "roles": roles,
-            "total": total,
-            "limit": limit,
-            "offset": offset,
-            "query": query,
-        }
-
-
-
-    async def get_role_by_id(self, session: AsyncSession, role_id: int) -> Role:
+    async def create_role(self, session: AsyncSession, role_data: Role) -> Role:
         """
-        Retrieve a role by its ID.
-
-        Args:
-            session (AsyncSession): Database session.
-            role_id (int): The ID of the role.
-
-        Raises:
-            HTTPException: If the role with the given ID does not exist.
-
-        Returns:
-            Role: The role object if found.
+        Insert a new role into the database.
         """
-        role = await session.get(Role, role_id)
-        if not role:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Role not found"
-            )
-        return role
+        session.add(role_data)
+        await session.commit()
+        await session.refresh(role_data)
+        return role_data
 
-    async def update_role(
-        self, session: AsyncSession, role_id: int, role_data: RoleUpdateModel
-    ) -> Role:
+    async def update_role(self, session: AsyncSession, role: Role) -> Role:
         """
-        Update a role by its ID.
-
-        Args:
-            session (AsyncSession): Database session.
-            role_id (int): The ID of the role to update.
-            role_data (RoleUpdateModel): Data to update the role.
-
-        Raises:
-            HTTPException: If the role with the given ID does not exist.
-
-        Returns:
-            Role: The updated role object.
+        Commit updates to a role object.
         """
-        role = await self.get_role_by_id(session, role_id)
-        for field, value in role_data.model_dump(exclude_unset=True).items():
-            setattr(role, field, value)
         await session.commit()
         await session.refresh(role)
         return role
 
-    async def delete_role(self, session: AsyncSession, role_id: int) -> Dict[str, str]:
+    async def delete_role(self, session: AsyncSession, role: Role) -> None:
         """
-        Delete a role by its ID.
+        Delete a role from the database.
+        """
+        await session.delete(role)
+        await session.commit()
+
+    async def get_permission_by_id(self, session: AsyncSession, permission_id: int) -> Optional[Permission]:
+        """
+        Fetch a permission by its ID.
+        """
+        return await session.get(Permission, permission_id)
+
+    async def delete_existing_permissions(self, session: AsyncSession, role_id: int) -> None:
+        """
+        Remove all permissions for a specific role.
+        """
+        await session.execute(
+            delete(RolePermissionLink).where(RolePermissionLink.role_id == role_id)
+        )
+        await session.commit()
+
+
+
+    async def get_existing_permissions(
+        self, session: AsyncSession, role_id: int
+    ) -> List[Permission]:
+        """
+        Fetch all existing permissions for a given role.
 
         Args:
             session (AsyncSession): Database session.
-            role_id (int): The ID of the role to delete.
-
-        Raises:
-            HTTPException: If the role with the given ID does not exist.
+            role_id (int): ID of the role to fetch permissions for.
 
         Returns:
-            dict: A confirmation message.
+            List[Permission]: A list of existing permissions for the role.
         """
-        role = await self.get_role_by_id(session, role_id)
-        await session.delete(role)
+        existing_links = await session.execute(
+            select(RolePermissionLink).where(RolePermissionLink.role_id == role_id)
+        )
+        existing_links = existing_links.scalars().all()
+
+        existing_permissions = []
+        for link in existing_links:
+            permission = await session.get(Permission, link.permission_id)
+            if permission:
+                existing_permissions.append(permission)
+        return existing_permissions
+
+
+    async def add_permissions_to_role(
+        self, session: AsyncSession, role_id: int, permission_ids: List[int]
+    ) -> None:
+        """
+        Assign new permissions to a role.
+        """
+        for permission_id in permission_ids:
+            session.add(RolePermissionLink(role_id=role_id, permission_id=permission_id))
         await session.commit()
-        return {"message": f"Role with ID {role_id} has been deleted."}
-    
 
 
 
-
-
-
-
-
-
-    

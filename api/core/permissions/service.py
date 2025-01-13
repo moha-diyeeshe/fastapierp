@@ -1,116 +1,84 @@
+import logging
+from typing import Any, Dict, List, Optional
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
+from sqlalchemy.orm import joinedload
 from fastapi import HTTPException, status
-from api.core.permissions.models import Permission, Menu
-from api.core.permissions.schemas import PermissionCreateModel, PermissionUpdateModel
+from api.core.permissions.models import Permission
+from api.core.menu.models import Menu
 
 
 class PermissionService:
-    async def create_permission(self, session: AsyncSession, permission_data: PermissionCreateModel) -> Permission:
+    """
+    Service class handling database queries and reusable functions for permissions.
+    """
+
+    async def create_permission_query(self, session: AsyncSession, permission_data: dict) -> Permission:
         """
-        Create a new permission.
-
-        Args:
-            session (AsyncSession): Database session.
-            permission_data (PermissionCreateModel): Data to create a permission.
-
-        Returns:
-            Permission: The created permission.
+        Query to create a new permission.
         """
-        # Check if the permission name already exists
-        query = select(Permission).where(Permission.name == permission_data.name)
-        result = await session.execute(query)
-        existing_permission = result.scalar_one_or_none()
-        if existing_permission:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Permission with name '{permission_data.name}' already exists."
-            )
-
-        # Create a new permission
-        permission = Permission(**permission_data.dict())
+        permission = Permission(**permission_data)
         session.add(permission)
         await session.commit()
         await session.refresh(permission)
         return permission
 
-    async def update_permission(self, session: AsyncSession, permission_id: int, permission_data: PermissionUpdateModel) -> Permission:
+    async def check_permission_exists(self, session: AsyncSession, name: str) -> Optional[Permission]:
         """
-        Update an existing permission.
+        Check if a permission with the given name exists.
+        """
+        query = select(Permission).where(Permission.name == name)
+        result = await session.execute(query)
+        return result.scalar_one_or_none()
+    
+
+
+    async def check_menu_exists(self, session: AsyncSession, menu_id: int) -> bool:
+        """
+        Check if a menu with the given ID exists.
 
         Args:
             session (AsyncSession): Database session.
-            permission_id (int): ID of the permission to update.
-            permission_data (PermissionUpdateModel): Data to update.
+            menu_id (int): ID of the menu to check.
 
         Returns:
-            Permission: The updated permission.
+            bool: True if the menu exists, False otherwise.
         """
-        # Fetch the permission
-        permission = await session.get(Permission, permission_id)
-        if not permission:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Permission with ID {permission_id} not found."
-            )
+        query = select(Menu).where(Menu.id == menu_id)
+        result = await session.execute(query)
+        return result.scalar_one_or_none() is not None
 
-        # Update permission fields
-        for key, value in permission_data.dict(exclude_unset=True).items():
+    async def update_permission_query(self, session: AsyncSession, permission: Permission, update_data: dict) -> Permission:
+        """
+        Query to update a permission object.
+        """
+        for key, value in update_data.items():
             setattr(permission, key, value)
-
         await session.commit()
         await session.refresh(permission)
         return permission
 
-    async def delete_permission(self, session: AsyncSession, permission_id: int):
+    async def delete_permission_query(self, session: AsyncSession, permission: Permission):
         """
-        Delete a permission by its ID.
-
-        Args:
-            session (AsyncSession): Database session.
-            permission_id (int): ID of the permission to delete.
+        Query to delete a permission object.
         """
-        # Fetch the permission
-        permission = await session.get(Permission, permission_id)
-        if not permission:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Permission with ID {permission_id} not found."
-            )
-
-        # Delete the permission
         await session.delete(permission)
         await session.commit()
 
-    async def get_permissions(self, session: AsyncSession):
+    async def get_all_permissions_query(
+        self, session: AsyncSession, query: Optional[str] = None
+    ) -> List[Permission]:
         """
-        Get all permissions.
-
-        Args:
-            session (AsyncSession): Database session.
-
-        Returns:
-            List[Permission]: List of permissions.
+        Query to fetch all permissions, optionally filtered by a search query.
         """
-        query = select(Permission)
-        result = await session.execute(query)
+        statement = select(Permission).options(joinedload(Permission.menu))
+        if query:
+            statement = statement.where(Permission.name.ilike(f"%{query}%"))
+        result = await session.execute(statement)
         return result.scalars().all()
 
-    async def get_permission_by_id(self, session: AsyncSession, permission_id: int) -> Permission:
+    async def get_permission_by_id_query(self, session: AsyncSession, permission_id: int) -> Optional[Permission]:
         """
-        Get a permission by its ID.
-
-        Args:
-            session (AsyncSession): Database session.
-            permission_id (int): ID of the permission.
-
-        Returns:
-            Permission: The permission.
+        Query to fetch a permission by its ID.
         """
-        permission = await session.get(Permission, permission_id)
-        if not permission:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Permission with ID {permission_id} not found."
-            )
-        return permission
+        return await session.get(Permission, permission_id)

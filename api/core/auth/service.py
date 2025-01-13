@@ -1,5 +1,6 @@
 from typing import List, Optional
 import logging
+from api.core.permissions.models import Permission, RolePermissionLink
 from api.core.roles.models import Role, UserRoleLink
 from api.utility.errors import UserAlreadyExists, UserNotFound
 from sqlmodel import select, or_
@@ -8,11 +9,11 @@ from api.core.auth.models import User
 from api.utility.totp import TOTPService
 from .schemas import UserCreateModel, UserTotpModel
 from api.utility.utils import generate_hashed_password
-from fastapi import HTTPException,status
+from fastapi import HTTPException, status
 
 from api.core.roles.service import RoleService
 from sqlalchemy.orm import selectinload
-
+from sqlalchemy.sql import delete
 
 
 class UserService:
@@ -41,6 +42,12 @@ class UserService:
 
         return user
 
+    async def get_user_by_id(self, session: AsyncSession, role_id: int) -> Optional[Role]:
+        """
+        Retrieve a role by its ID.
+        """
+        return await session.get(User, role_id)
+
     async def user_exists(
             self,
             session: AsyncSession,
@@ -51,13 +58,13 @@ class UserService:
         user = await self.get_user_by_phone(session, username, phone, email)
         return True if user is not None else False
 
-
     async def create_user(self, user_data: UserCreateModel, session: AsyncSession):
         user_data_dict = user_data.model_dump()
 
         new_user = User(**user_data_dict)
 
-        new_user.password_hash = generate_hashed_password(user_data_dict["password"])
+        new_user.password_hash = generate_hashed_password(
+            user_data_dict["password"])
         new_user.session_token = TOTPService.generate_user_secret()
 
         session.add(new_user)
@@ -65,7 +72,6 @@ class UserService:
         await session.commit()
 
         return new_user
-
 
     async def update_user(self, user: User, user_data: dict, session: AsyncSession):
         for k, v in user_data.items():
@@ -75,7 +81,6 @@ class UserService:
 
         return user
 
-
     async def update_user_session_token(self, user_id: int, secret: str, session: AsyncSession):
         # Query the user asynchronously
         result = await session.exec(select(User).filter(User.id == user_id))
@@ -92,18 +97,11 @@ class UserService:
         await session.refresh(user)
 
         return user
-   
-   
-   
-   
-   
+
     async def get_all_users(self, session: AsyncSession):
         result = await session.exec(select(User))
         users = result.all()
         return users
-    
-
-
 
     async def update_user_session_token(self, user_id: int, secret: str, session: AsyncSession):
         # Query the user asynchronously
@@ -120,55 +118,53 @@ class UserService:
         await session.refresh(user)
         return user
 
-    async def get_all_users_with_roles(self, session: AsyncSession):
-        # Use `selectinload` to eagerly load the `roles` relationship
-        query = select(User).options(selectinload(User.roles))
-        result = await session.execute(query)
-        users = result.scalars().all()
-        return users
-
-    async def assign_roles_to_user(
-        self, session: AsyncSession, user_id: int, role_ids: List[int]
-    ):
+    async def delete_user_roles(self, session: AsyncSession, user_id: int) -> None:
         """
-        Assign roles to a user.
-
-        Args:
-            session (AsyncSession): Database session.
-            user_id (int): The ID of the user.
-            role_ids (List[int]): List of role IDs to assign.
-
-        Raises:
-            HTTPException: If user or roles are not found.
-
-        Returns:
-            User: The updated user with roles assigned.
+        Delete all roles assigned to a user.
         """
-        logging.info(f"Assigning roles {role_ids} to user {user_id}")
+        await session.execute(
+            delete(UserRoleLink).where(UserRoleLink.user_id == user_id)
+        )
 
-        # Fetch the user
-        user = await session.get(User, user_id)
-        if not user:
-            logging.error(f"User with ID {user_id} not found.")
-            raise UserAlreadyExists
-
-        # Fetch and validate roles
-        roles = []
+    async def assign_roles(self, session: AsyncSession, user_id: int, role_ids: List[int]) -> None:
+        """
+        Assign new roles to a user.
+        """
         for role_id in role_ids:
-            role = RoleService.get_role_by_id(Role, role_id)
-            roles.append(role)
-
-        # Clear existing roles (optional, depending on requirements)
-        # await session.exec(select(UserRoleLink).where(UserRoleLink.user_id == user.id).delete())
-
-        # Assign new roles
-        for role in roles:
-            link = UserRoleLink(user_id=user.id, role_id=role.id)
-            session.add(link)
-
+            session.add(UserRoleLink(user_id=user_id, role_id=role_id))
         await session.commit()
-        await session.refresh(user)
 
-        logging.info(f"Roles {role_ids} successfully assigned to user {user.username}")
-        return user
+    async def get_all_users_with_hierarchy(self, session: AsyncSession):
+        """
+        Retrieve all users with their roles, permissions, and menus.
+        """
+        query = (
+            select(User)
+            .options(
+                selectinload(User.role_links)  # Load UserRoleLink
+                .selectinload(UserRoleLink.role)  # Load Role
+                .selectinload(Role.role_links)  # Load RolePermissionLink
+                .selectinload(RolePermissionLink.permission)  # Load Permission
+                .selectinload(Permission.menu)  # Load Menu
+            )
+        )
+        result = await session.execute(query)
+        return result.scalars().all()
 
+    async def get_user_with_hierarchy(self, session: AsyncSession, user_id: int):
+        """
+        Retrieve a single user with their roles, permissions, and menus.
+        """
+        query = (
+            select(User)
+            .where(User.id == user_id)
+            .options(
+                selectinload(User.role_links)  # Load UserRoleLink
+                .selectinload(UserRoleLink.role)  # Load Role
+                .selectinload(Role.role_links)  # Load RolePermissionLink
+                .selectinload(RolePermissionLink.permission)  # Load Permission
+                .selectinload(Permission.menu)  # Load Menu
+            )
+        )
+        result = await session.execute(query)
+        return result.scalars().first()
