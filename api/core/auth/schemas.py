@@ -174,7 +174,7 @@ class AssignRolesResponseModel(BaseModel):
     # existing_roles: List[str] = []  # Default to an empty list
 
     class Config:
-        schema_extra = {
+        json_schema_extra = {
             "example": {
                 "message": "Roles assigned successfully.",
                 "new_roles": ["Admin", "Editor"],

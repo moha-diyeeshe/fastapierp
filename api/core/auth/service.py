@@ -118,11 +118,37 @@ class UserService:
         await session.refresh(user)
         return user
 
+
+    async def get_existing_user_roles(
+            self, session: AsyncSession, user_id: int,role_id:int
+    ):
+        """
+Fetch all existing permissions for a given role.
+
+Args:
+session (AsyncSession): Database session.
+role_id (int): ID of the role to fetch permissions for.
+
+Returns:
+List[Permission]: A list of existing permissions for the role.
+        """
+        existing_roles = await session.exec(
+            select(UserRoleLink).where(UserRoleLink.user_id == user_id)
+        )
+        existing_links = existing_roles.all()
+
+        existing_roles = []
+        for link in existing_roles:
+            roles = await session.get(Role, link.role_id)
+            if roles:
+                existing_roles.append(roles)
+        return existing_roles
+
     async def delete_user_roles(self, session: AsyncSession, user_id: int) -> None:
         """
         Delete all roles assigned to a user.
         """
-        await session.execute(
+        await session.exec(
             delete(UserRoleLink).where(UserRoleLink.user_id == user_id)
         )
 
@@ -151,7 +177,7 @@ class UserService:
                 .selectinload(Permission.menu),
             )
         )
-        result = await session.execute(stmt)
+        result = await session.exec(stmt)
         return result.scalars().all()
 
 
@@ -174,5 +200,5 @@ class UserService:
                 .selectinload(Permission.menu),
             )
         )
-        result = await session.execute(query)
-        return result.scalars().first()
+        result = await session.exec(query)
+        return result.first()

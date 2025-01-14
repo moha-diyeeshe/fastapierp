@@ -72,7 +72,7 @@ async def get_current_user(
 ):
     user_phone = token_details["user"]["phone"]
 
-    user = await user_service.get_user_by_email(user_phone, session)
+    user = await user_service.get_user_by_phone(phone=user_phone, session=session)
 
     return user
 
@@ -99,8 +99,7 @@ from fastapi import Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 class RoleChecker:
-    def __init__(self, allowed_roles: Optional[List[str]] = None, allowed_permissions: Optional[List[str]] = None):
-        self.allowed_roles = allowed_roles or []
+    def __init__(self, allowed_permissions: Optional[List[str]] = None):
         self.allowed_permissions = allowed_permissions or []
 
     async def __call__(self, current_user: Users = Depends(get_current_user), session: AsyncSession = Depends(get_session)):
@@ -109,17 +108,11 @@ class RoleChecker:
             raise AccountNotVerified()
 
         # Fetch the user's roles and permissions with hierarchy
-        user_with_hierarchy = await UserService.get_user_with_hierarchy(session, current_user.id)
-        user_roles = [role.name for role in user_with_hierarchy.roles]
-        user_permissions = [perm.name for perm in user_with_hierarchy.permissions]
-
-        # Tier 1: Role-based check
-        if any(role in self.allowed_roles for role in user_roles):
-            return True  # Role is allowed, grant access directly
-
-        # Tier 2: Permission-based check
-        if self.allowed_permissions and any(perm in self.allowed_permissions for perm in user_permissions):
-            return True  # Permissions match, grant access
+        user_with_hierarchy = await user_service.get_user_with_hierarchy(session, current_user.id)
+        user_roles = [permission.name for role in user_with_hierarchy.roles for permission in role.permissions]
+        # Tier 1: Role-permission-based check
+        if any(role in self.allowed_permissions for role in user_roles):
+            return True  # Permission is allowed, grant access directly
 
         # If neither roles nor permissions allow access, deny
         logging.error(f"you have not insuficient ------{InsufficientPermission()}")

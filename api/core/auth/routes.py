@@ -4,7 +4,7 @@ from typing import Any, Dict, List
 
 from api.core.roles.schemas import AssignRolesSchema
 import pyotp
-from fastapi import APIRouter, Depends, status, BackgroundTasks
+from fastapi import APIRouter, Depends, status, BackgroundTasks,Request
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -143,7 +143,7 @@ async def verify_user_account(token: str, session: AsyncSession = Depends(get_se
 async def login_users(login_data: UserLoginModel, session: AsyncSession = Depends(get_session)):
     phone = login_data.phone
     password = login_data.password
-    user = await user_service.get_user_by_email(phone, session)
+    user = await user_service.get_user_by_phone(session=session,phone=phone)
     if user is not None:
         password_valid = verify_check_password(user.password_hash, password)
         if password_valid:
@@ -173,7 +173,7 @@ async def verify_users_otp(login_data: UserTotpModel, session: AsyncSession = De
     phone = login_data.phone
     totp = login_data.totp_code
 
-    user = await user_service.get_user_by_email(phone, session)
+    user = await user_service.get_user_by_phone(phone=phone, session=session)
 
     if user is not None:
         # totp_valid = verify_otp(user.session_token,totp)
@@ -341,7 +341,8 @@ async def get_all_users_with_hierarchy(session: AsyncSession = Depends(get_sessi
     users = await user_service.get_all_users_with_hierarchy(session)
     return users  # Pydantic models automatically handle serialization
 
-@auth_router.get("/users/{user_id}", response_model=UserModel)
+@auth_router.get("/users/{user_id}", response_model=UserModel, dependencies=[
+    Depends(RoleChecker(allowed_permissions=["users"]))])
 async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
     """
     Retrieve a single user with their roles, permissions, and menus.
@@ -357,80 +358,6 @@ async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
 
 
 
-# @auth_router.post(
-#     "/assign-roles",
-#     response_model=AssignRolesResponseModel,
-#     status_code=status.HTTP_200_OK,
-# )
-# async def assign_roles_to_user(
-#     user_id: int,
-#     role_ids: List[int],
-#     session: AsyncSession = Depends(get_session),
-# ):
-#     """
-#     Assign roles to a user after identifying new and existing roles.
-
-#     Args:
-#         user_id (int): ID of the user to assign roles.
-#         role_ids (List[int]): List of role IDs to assign.
-
-#     Returns:
-#         AssignRolesResponseModel: Details about the newly and previously assigned roles.
-#     """
-#     logging.info(f"Assigning roles {role_ids} to user {user_id} with lone assignment")
-
-#     # Validate user existence
-#     user = await user_service.get_user_by_id(session, user_id)
-#     if not user:
-#         logging.error(f"User with ID {user_id} not found.")
-#         raise HTTPException(
-#             status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-
-#     # Validate roles existence
-#     roles = []
-#     for role_id in role_ids:
-#         role = await role_service.get_role_by_id(session, role_id)
-#         if not role:
-#             raise HTTPException(
-#                 status_code=status.HTTP_404_NOT_FOUND,
-#                 detail=f"Role with ID {role_id} not found",
-#             )
-#         roles.append(role)
-
-#     # Fetch existing roles
-#     existing_role_ids = await user_service.get_existing_user_roles(session, user_id, role_ids)
-#     existing_role_names = [
-#         role.name for role in roles if role.id in existing_role_ids]
-
-#     # Identify new roles to assign
-#     new_roles = [role for role in roles if role.id not in existing_role_ids]
-#     new_role_ids = [role.id for role in new_roles]
-
-#     if not new_roles:
-#         logging.info(f"No new roles to assign to user {user_id}.")
-#         return AssignRolesResponseModel(
-#             message="User already has the following roles assigned.",
-#             new_roles=[],
-#             existing_roles=existing_role_names,
-#         )
-
-#     # Remove all existing roles
-#     await user_service.delete_user_roles(session, user_id)
-
-#     # Assign new roles
-#     await user_service.assign_roles(session, user_id, new_role_ids)
-
-#     logging.info(f"Roles {new_role_ids} successfully assigned to user {user.username}")
-
-#     return AssignRolesResponseModel(
-#         message="Roles assigned successfully.",
-#         new_roles=[role.name for role in new_roles],
-#         existing_roles=existing_role_names,
-#     )
-
-
-
-
 
 
 @auth_router.post(
@@ -439,8 +366,8 @@ async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
     status_code=status.HTTP_200_OK,
     dependencies=[
         Depends(RoleChecker(
-            allowed_roles=["admin"],  # Only admins can assign roles
-            allowed_permissions=["assign_roles"]  # Or users with the "assign_roles" permission
+                    allowed_roles=["admin"],
+                    allowed_permissions=["users"]  # Or users with the "assign_roles" permission
         ))
     ],
 )
@@ -490,7 +417,7 @@ async def assign_roles_to_user(
     ]
 
     # Identify new roles to assign
-    new_roles = [role for role in roles if role.id not in existing_role_ids]
+    new_roles = [role for role in roles if role.id]
     new_role_ids = [role.id for role in new_roles]
 
     if not new_roles:

@@ -78,7 +78,7 @@ class PaginatedPermissionsResponse(BaseModel):
     query: Optional[str]
 
     class Config:
-        schema_extra = {
+        json_schema_extra = {
             "example": {
                 "permissions": [
                     {"id": 1, "name": "View Reports"},
