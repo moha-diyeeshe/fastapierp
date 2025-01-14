@@ -12,10 +12,21 @@ class MenuService:
         session.add(new_model)
         await session.commit()
         return new_model
-      
-      async def get_menus( session: AsyncSession) -> List[Menu]:
-        result = await session.exec(select(Menu))
-        return result.all()
+      async def get_menus_by_name(self, session: AsyncSession, name: str) -> Optional[Menu]:
+        """
+        Fetch a role by its name.
+        """
+        statement = select(Menu).where(Menu.name == name)
+        result = await session.execute(statement)
+        return result.scalar_one_or_none()
+      async def get_all_menus(self, session: AsyncSession, query: Optional[str] = None) -> List[Menu]:
+        statement = select(Menu)
+        if query:
+            statement = statement.where(Menu.name.ilike(f"%{query}%"))
+        result = await session.execute(statement)
+        return result.scalars().all()
+        # result = await session.exec(select(Menu))
+        # return result.all()
 
       async def get_menu(menu_id: int, session: AsyncSession) -> Menu | None:
         # Fetch a single record by primary key

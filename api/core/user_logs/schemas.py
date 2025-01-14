@@ -1,5 +1,6 @@
-from typing import Optional
+from typing import List, Optional
 from datetime import datetime
+from pydantic import BaseModel
 from sqlmodel import SQLModel
 
 # Request schema for creating a user log
@@ -8,6 +9,7 @@ class UserLogBase(SQLModel):
     action: Optional[str] = None
     ip_address: Optional[str] = None
     details: Optional[str] = None
+    disable: Optional[bool] = False
 
 class UserLogCreateModel(UserLogBase):
     pass 
@@ -22,23 +24,9 @@ class UserLogRead(UserLogBase):
     ip_address: Optional[str] = None
     details: Optional[str] = None
 
-
-
-# from pydantic import BaseModel
-# from datetime import datetime
-
-# class UserLogBase(BaseModel):
-#     user_id: int
-#     action: str
-#     ip_address: str
-#     details: str
-
-# class UserLogCreate(UserLogBase):
-#     pass
-
-# class UserLog(UserLogBase):
-#     id: int
-#     timestamp: datetime
-
-#     # class Config:
-#     #     orm_mode = True
+class PaginatedUserLogsResponse(BaseModel):
+    userlogs: List[UserLogBase]
+    total: int
+    limit: int
+    offset: int
+    query: Optional[str] = None

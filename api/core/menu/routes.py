@@ -1,11 +1,11 @@
-from fastapi import APIRouter, HTTPException, Depends, status
+from fastapi import APIRouter, HTTPException, Depends, Query, status
 from sqlmodel import Session, select
-from typing import List
+from typing import List, Optional
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 from sqlmodel.ext.asyncio.session import AsyncSession
 from api.core.menu.models import Menu
-from api.core.menu.schemas import MenuCreateModel, MenuReadModel, MenuUpdate
+from api.core.menu.schemas import MenuCreateModel, MenuReadModel, MenuUpdate, PaginatedMenusResponse
 from api.core.menu.service import MenuService
 from api.db.main import get_session
 
@@ -15,24 +15,44 @@ menu_service = MenuService()
 
 @menus_router.post("/menus/", status_code=status.HTTP_201_CREATED)
 async def create_menu(menu_data: MenuCreateModel, session: AsyncSession = Depends(get_session)):
+    existing_menu = await menu_service.get_menus_by_name(session, menu_data.name)
+    if existing_menu:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Menu with this name already exists."
+        )
+    # menu = Menu(**menu_data.model_dump())
+    # return await menu_service.create_menu(session, menu_data)
     new_menu = await menu_service.create_menu(menu_data, session)
 
     return {
         "message": "Menu Created Successfully !",
-        "name": new_menu.name,
-        "icon": new_menu.icon,
-        "url": new_menu.url,
-        "sort_by": new_menu.sort_by,
-        "parent_id": new_menu.parent_id
+        "new_menu": new_menu,
     }
 
 # get All menus
 
 
-@menus_router.get("/menus/", response_model=List[Menu])
-async def get_menus(session: AsyncSession = Depends(get_session)):
-    menus = await MenuService.get_menus(session=session)
-    return menus
+@menus_router.get("/menus/", response_model=PaginatedMenusResponse)
+async def get_menus(
+    query: Optional[str] = Query(None),
+    limit: int = Query(10, description="Limit the number of Menus returned"),
+    offset: int = Query(0, description="Offset for pagination"),
+    session: AsyncSession = Depends(get_session)
+    ):
+    
+    menus = await menu_service.get_all_menus(session, query=query)
+    total = len(menus)
+    paginated_menus = menus[offset: offset + limit] if limit != -1 else menus
+    return {
+        "menus": paginated_menus,
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "query": query,
+    }
+    # menus = await MenuService.get_all_menus(session=session)
+    # return menus
 
 
 @menus_router.get("/menus/{menu_id}", response_model=Menu)

@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional
 from sqlmodel import  select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from api.core.user_logs.models import UserLog
@@ -15,12 +15,25 @@ class UserLogsService:
         return new_user_logs
 
     # Retrieve all user logs
-    async def get_all_user_logs(self,session: AsyncSession)-> List[UserLog]:
-        result = await session.exec(select(UserLog))
-        return result.all()
+    async def get_all_user_logs(self,session:AsyncSession , query: Optional[str] = None) -> List[UserLog]:
+         statement = select(UserLog)
+         if query:
+            statement = statement.where(UserLog.name.ilike(f"%{query}%"))
+         result = await session.execute(statement)
+         return result.scalars().all()
+    
+        # result = await session.exec(select(UserLog))
+        # return result.all()
         # statement = select(UserLog)
         # return session.exec(statement).all()
-
+        
+        
+    # async def get_all_menus(self, session: AsyncSession, query: Optional[str] = None) -> List[Menu]:
+    #     statement = select(Menu)
+    #     if query:
+    #         statement = statement.where(Menu.name.ilike(f"%{query}%"))
+    #     result = await session.execute(statement)
+    #     return result.scalars().all()
     # Retrieve a single user log by ID
     async def get_user_log_by_id(self, id: int,session: AsyncSession) -> UserLog | None:
         return await session.get(UserLog, id)
