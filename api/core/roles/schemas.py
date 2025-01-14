@@ -23,10 +23,17 @@ class RoleCreateModel(BaseModel):
 class RoleModel(BaseModel):
     id: int
     name: str
+    description: Optional[str]
     permissions: List[PermissionModel] = []  # Permissions are nested here
 
     class Config:
         orm_mode = True
+        from_attributes = True
+
+
+
+
+
 
 
 class RoleUpdateModel(BaseModel):
@@ -64,6 +71,12 @@ class PaginatedRolesResponse(BaseModel):
 
 
 
+class RoleCreationResponseModel(BaseModel):
+    message: str
+    role: RoleModel = []
+
+    class Config:
+        orm_mode = True
 
 
 

@@ -4,6 +4,8 @@ from sqlalchemy.sql import delete
 from typing import List, Optional
 from api.core.permissions.models import Permission, RolePermissionLink
 from .models import Role
+from sqlalchemy.orm import selectinload
+
 
 
 class RoleService:
@@ -21,26 +23,53 @@ class RoleService:
         result = await session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def get_all_roles(
-        self, session: AsyncSession, query: Optional[str] = None
-    ) -> List[Role]:
+    async def get_all_roles(self, session: AsyncSession, query: Optional[str] = None) -> List[Role]:
         """
-        Fetch all roles optionally filtered by a query string.
+        Fetch all roles, including permissions and menus, optionally filtered by a query string.
         """
-        statement = select(Role)
+        stmt = (
+            select(Role)
+            .options(
+                selectinload(Role.role_links).selectinload(RolePermissionLink.permission).selectinload(Permission.menu)
+            )
+        )
+
         if query:
-            statement = statement.where(Role.name.ilike(f"%{query}%"))
-        result = await session.execute(statement)
+            stmt = stmt.where(Role.name.ilike(f"%{query}%"))
+
+        result = await session.execute(stmt)
         return result.scalars().all()
+
+
+
+    async def get_role_with_relationships(self, session: AsyncSession, role_id: int) -> Optional[Role]:
+        """
+        Fetch a single role by its ID, including permissions and menus, using selectinload.
+        """
+        stmt = (
+            select(Role)
+            .where(Role.id == role_id)
+            .options(
+                selectinload(Role.role_links)  # Eager load RolePermissionLink
+                .selectinload(RolePermissionLink.permission)  # Eager load Permission
+                .selectinload(Permission.menu),  # Eager load Menu
+            )
+        )
+        result = await session.execute(stmt)
+        return result.scalars().first()
+
+
+
 
     async def create_role(self, session: AsyncSession, role_data: Role) -> Role:
         """
-        Insert a new role into the database.
+        Insert a new role into the database and return it.
         """
         session.add(role_data)
         await session.commit()
-        await session.refresh(role_data)
+        await session.refresh(role_data)  # Refresh to get the assigned ID
         return role_data
+
 
     async def update_role(self, session: AsyncSession, role: Role) -> Role:
         """

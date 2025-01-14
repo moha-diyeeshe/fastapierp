@@ -51,13 +51,23 @@ class PermissionModel(BaseModel):
     id: int
     name: str
     description: Optional[str] = None  # Ensure this matches the DB field definition
-    menu_id: Optional[int] = None
-    menu: Optional[MenuModel] = None  # Properly handle `menu` as nested data
+    menu: Optional[MenuModel] = []  # Properly handle `menu` as nested data
 
     class Config:
         orm_mode = True
+        from_attributes = True
 
 
+
+
+
+
+class PermissionCreationResponseModel(BaseModel):
+    message: str
+    permission: PermissionModel  # Assuming PermissionModel already exists and handles nested serialization
+
+    class Config:
+        from_attributes = True  # Enables `.from_orm` for ORM models
 
 
 class PaginatedPermissionsResponse(BaseModel):

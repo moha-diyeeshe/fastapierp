@@ -134,22 +134,27 @@ class UserService:
             session.add(UserRoleLink(user_id=user_id, role_id=role_id))
         await session.commit()
 
-    async def get_all_users_with_hierarchy(self, session: AsyncSession):
+    async def get_all_users_with_hierarchy(self,session: AsyncSession) -> List[User]:
         """
-        Retrieve all users with their roles, permissions, and menus.
+        Fetch all users with their roles, permissions, and menus.
         """
-        query = (
+        stmt = (
             select(User)
             .options(
-                selectinload(User.role_links)  # Load UserRoleLink
-                .selectinload(UserRoleLink.role)  # Load Role
-                .selectinload(Role.role_links)  # Load RolePermissionLink
-                .selectinload(RolePermissionLink.permission)  # Load Permission
-                .selectinload(Permission.menu)  # Load Menu
+                # Load UserRoleLink → Role
+                selectinload(User.role_links).selectinload(UserRoleLink.role),
+                # Load Role → RolePermissionLink → Permission → Menu
+                selectinload(User.role_links)
+                .selectinload(UserRoleLink.role)
+                .selectinload(Role.role_links)
+                .selectinload(RolePermissionLink.permission)
+                .selectinload(Permission.menu),
             )
         )
-        result = await session.execute(query)
+        result = await session.execute(stmt)
         return result.scalars().all()
+
+
 
     async def get_user_with_hierarchy(self, session: AsyncSession, user_id: int):
         """
@@ -159,11 +164,14 @@ class UserService:
             select(User)
             .where(User.id == user_id)
             .options(
-                selectinload(User.role_links)  # Load UserRoleLink
-                .selectinload(UserRoleLink.role)  # Load Role
-                .selectinload(Role.role_links)  # Load RolePermissionLink
-                .selectinload(RolePermissionLink.permission)  # Load Permission
-                .selectinload(Permission.menu)  # Load Menu
+                # Load roles through UserRoleLink
+                selectinload(User.role_links)
+                .selectinload(UserRoleLink.role)
+                # Load permissions through RolePermissionLink
+                .selectinload(Role.role_links)
+                .selectinload(RolePermissionLink.permission)
+                # Load menus from Permission
+                .selectinload(Permission.menu),
             )
         )
         result = await session.execute(query)
