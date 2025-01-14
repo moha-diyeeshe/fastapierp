@@ -118,11 +118,37 @@ class UserService:
         await session.refresh(user)
         return user
 
+
+    async def get_existing_user_roles(
+            self, session: AsyncSession, user_id: int,role_id:int
+    ):
+        """
+Fetch all existing permissions for a given role.
+
+Args:
+session (AsyncSession): Database session.
+role_id (int): ID of the role to fetch permissions for.
+
+Returns:
+List[Permission]: A list of existing permissions for the role.
+        """
+        existing_roles = await session.exec(
+            select(UserRoleLink).where(UserRoleLink.user_id == user_id)
+        )
+        existing_links = existing_roles.all()
+
+        existing_roles = []
+        for link in existing_roles:
+            roles = await session.get(Role, link.role_id)
+            if roles:
+                existing_roles.append(roles)
+        return existing_roles
+
     async def delete_user_roles(self, session: AsyncSession, user_id: int) -> None:
         """
         Delete all roles assigned to a user.
         """
-        await session.execute(
+        await session.exec(
             delete(UserRoleLink).where(UserRoleLink.user_id == user_id)
         )
 
@@ -134,22 +160,27 @@ class UserService:
             session.add(UserRoleLink(user_id=user_id, role_id=role_id))
         await session.commit()
 
-    async def get_all_users_with_hierarchy(self, session: AsyncSession):
+    async def get_all_users_with_hierarchy(self,session: AsyncSession) -> List[User]:
         """
-        Retrieve all users with their roles, permissions, and menus.
+        Fetch all users with their roles, permissions, and menus.
         """
-        query = (
+        stmt = (
             select(User)
             .options(
-                selectinload(User.role_links)  # Load UserRoleLink
-                .selectinload(UserRoleLink.role)  # Load Role
-                .selectinload(Role.role_links)  # Load RolePermissionLink
-                .selectinload(RolePermissionLink.permission)  # Load Permission
-                .selectinload(Permission.menu)  # Load Menu
+                # Load UserRoleLink → Role
+                selectinload(User.role_links).selectinload(UserRoleLink.role),
+                # Load Role → RolePermissionLink → Permission → Menu
+                selectinload(User.role_links)
+                .selectinload(UserRoleLink.role)
+                .selectinload(Role.role_links)
+                .selectinload(RolePermissionLink.permission)
+                .selectinload(Permission.menu),
             )
         )
-        result = await session.execute(query)
+        result = await session.exec(stmt)
         return result.scalars().all()
+
+
 
     async def get_user_with_hierarchy(self, session: AsyncSession, user_id: int):
         """
@@ -159,12 +190,15 @@ class UserService:
             select(User)
             .where(User.id == user_id)
             .options(
-                selectinload(User.role_links)  # Load UserRoleLink
-                .selectinload(UserRoleLink.role)  # Load Role
-                .selectinload(Role.role_links)  # Load RolePermissionLink
-                .selectinload(RolePermissionLink.permission)  # Load Permission
-                .selectinload(Permission.menu)  # Load Menu
+                # Load roles through UserRoleLink
+                selectinload(User.role_links)
+                .selectinload(UserRoleLink.role)
+                # Load permissions through RolePermissionLink
+                .selectinload(Role.role_links)
+                .selectinload(RolePermissionLink.permission)
+                # Load menus from Permission
+                .selectinload(Permission.menu),
             )
         )
-        result = await session.execute(query)
-        return result.scalars().first()
+        result = await session.exec(query)
+        return result.first()

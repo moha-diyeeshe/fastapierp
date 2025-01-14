@@ -23,10 +23,17 @@ class RoleCreateModel(BaseModel):
 class RoleModel(BaseModel):
     id: int
     name: str
+    description: Optional[str]
     permissions: List[PermissionModel] = []  # Permissions are nested here
 
     class Config:
         orm_mode = True
+        from_attributes = True
+
+
+
+
+
 
 
 class RoleUpdateModel(BaseModel):
@@ -64,6 +71,12 @@ class PaginatedRolesResponse(BaseModel):
 
 
 
+class RoleCreationResponseModel(BaseModel):
+    message: str
+    role: RoleModel = []
+
+    class Config:
+        orm_mode = True
 
 
 
@@ -73,7 +86,7 @@ class AssignRolesSchema(BaseModel):
     role_ids: List[int]
 
     class Config:
-        schema_extra = {
+        json_schema_extra = {
             "example": {
                 "user_id": 1,
                 "role_ids": [1, 2, 3]  # List of role IDs to assign to the user
@@ -96,7 +109,7 @@ class AssignPermissionsResponseModel(BaseModel):
     # existing_permissions: List[str]
 
     class Config:
-        schema_extra = {
+        json_schema_extra = {
             "example": {
                 "message": "Permissions assigned successfully.",
                 "new_permissions": ["View Dashboard", "Edit Users"],

@@ -4,6 +4,7 @@ from api.core.roles.schemas import RoleModel
 from pydantic import BaseModel, Field, field_validator
 import re
 
+
 class UserCreateModel(BaseModel):
     username: Optional[str] = Field(default=None, max_length=24)
     phone: Optional[str] = Field(default=None, min_length=12, max_length=12)
@@ -35,7 +36,8 @@ class UserCreateModel(BaseModel):
         # Ensure the email contains only valid characters
         allowed_characters_regex = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
         if not re.match(allowed_characters_regex, value):
-            raise ValueError("Email contains invalid characters. Only letters, numbers, '@', '.', '_', '+', and '-' are allowed.")
+            raise ValueError(
+                "Email contains invalid characters. Only letters, numbers, '@', '.', '_', '+', and '-' are allowed.")
 
         return value
 
@@ -111,8 +113,6 @@ class UserCreateModel(BaseModel):
 #     }
 
 
-
-
 class UserModel(BaseModel):
     active: bool = Field(default=True, alias='is_active')
     username: Optional[str] = None
@@ -136,6 +136,7 @@ class UserModel(BaseModel):
 
     class Config:
         orm_mode = True
+
 
 class UserBooksModel(UserModel):
     pass
@@ -166,18 +167,14 @@ class PasswordResetConfirmModel(BaseModel):
     confirm_new_password: str
 
 
-
-
-
-
-
 class AssignRolesResponseModel(BaseModel):
     message: str
     new_roles: List[str] = []  # Default to an empty list
+
     # existing_roles: List[str] = []  # Default to an empty list
 
     class Config:
-        schema_extra = {
+        json_schema_extra = {
             "example": {
                 "message": "Roles assigned successfully.",
                 "new_roles": ["Admin", "Editor"],

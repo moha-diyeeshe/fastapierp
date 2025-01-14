@@ -36,12 +36,17 @@ class Role(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(default=None, max_length=50, unique=True)
     description: Optional[str] = Field(default=None, max_length=255)
+    # disabled: bool = Field(default=False, index=True)  # Soft delete indicator
 
     # Roles → Users (Many-to-Many via UserRoleLink)
     user_links: List["UserRoleLink"] = Relationship(back_populates="role")
 
     # Roles → Permissions (Many-to-Many via RolePermissionLink)
     role_links: List["RolePermissionLink"] = Relationship(back_populates="role")
+
+    @property
+    def permissions(self) -> List["Permission"]:
+        return [link.permission for link in self.role_links]
 
 
 class UserRoleLink(SQLModel, table=True):

@@ -4,7 +4,7 @@ from typing import Any, Dict, List
 
 from api.core.roles.schemas import AssignRolesSchema
 import pyotp
-from fastapi import APIRouter, Depends, status, BackgroundTasks
+from fastapi import APIRouter, Depends, status, BackgroundTasks,Request
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -143,7 +143,7 @@ async def verify_user_account(token: str, session: AsyncSession = Depends(get_se
 async def login_users(login_data: UserLoginModel, session: AsyncSession = Depends(get_session)):
     phone = login_data.phone
     password = login_data.password
-    user = await user_service.get_user_by_email(phone, session)
+    user = await user_service.get_user_by_phone(session=session,phone=phone)
     if user is not None:
         password_valid = verify_check_password(user.password_hash, password)
         if password_valid:
@@ -173,7 +173,7 @@ async def verify_users_otp(login_data: UserTotpModel, session: AsyncSession = De
     phone = login_data.phone
     totp = login_data.totp_code
 
-    user = await user_service.get_user_by_email(phone, session)
+    user = await user_service.get_user_by_phone(phone=phone, session=session)
 
     if user is not None:
         # totp_valid = verify_otp(user.session_token,totp)
@@ -339,80 +339,37 @@ async def get_all_users_with_hierarchy(session: AsyncSession = Depends(get_sessi
     Get all users with their roles, permissions, and menus.
     """
     users = await user_service.get_all_users_with_hierarchy(session)
+    return users  # Pydantic models automatically handle serialization
 
-    # Construct the response
-    response = []
-    for user in users:
-        user_data = {
-            "id": user.id,
-            "username": user.username,
-            "email": user.email,
-            "phone": user.phone,
-            "roles": [
-                {
-                    "id": role_link.role.id,
-                    "name": role_link.role.name,
-                    "permissions": [
-                        {
-                            "id": role_permission_link.permission.id,
-                            "name": role_permission_link.permission.name,
-                            "menu": {
-                                "id": role_permission_link.permission.menu.id,
-                                "name": role_permission_link.permission.menu.name,
-                            } if role_permission_link.permission.menu else None,
-                        }
-                        for role_permission_link in role_link.role.role_links
-                    ],
-                }
-                for role_link in user.role_links
-            ],
-        }
-        response.append(user_data)
-
-    return response
-
-
-@auth_router.get("/users/{user_id}", response_model=UserModel)
-async def get_user_with_hierarchy(user_id: int, session: AsyncSession = Depends(get_session)):
+@auth_router.get("/users/{user_id}", response_model=UserModel, dependencies=[
+    Depends(RoleChecker(allowed_permissions=["users"]))])
+async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
     """
-    Get a single user with their roles, permissions, and menus.
+    Retrieve a single user with their roles, permissions, and menus.
     """
     user = await user_service.get_user_with_hierarchy(session, user_id)
     if not user:
-        raise UserNotFound
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
 
-    # Construct the response
-    user_data = {
-        "id": user.id,
-        "username": user.username,
-        "email": user.email,
-        "roles": [
-            {
-                "id": role_link.role.id,
-                "name": role_link.role.name,
-                "permissions": [
-                    {
-                        "id": role_permission_link.permission.id,
-                        "name": role_permission_link.permission.name,
-                        "menu": {
-                            "id": role_permission_link.permission.menu.id,
-                            "name": role_permission_link.permission.menu.name,
-                        } if role_permission_link.permission.menu else None,
-                    }
-                    for role_permission_link in role_link.role.role_links
-                ],
-            }
-            for role_link in user.role_links
-        ],
-    }
 
-    return user_data
+
+
+
+
+
 
 
 @auth_router.post(
     "/assign-roles",
     response_model=AssignRolesResponseModel,
     status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(RoleChecker(
+                    allowed_roles=["admin"],
+                    allowed_permissions=["users"]  # Or users with the "assign_roles" permission
+        ))
+    ],
 )
 async def assign_roles_to_user(
     user_id: int,
@@ -421,6 +378,9 @@ async def assign_roles_to_user(
 ):
     """
     Assign roles to a user after identifying new and existing roles.
+
+    Access Control:
+        - Only users with the "admin" role or "assign_roles" permission can access this endpoint.
 
     Args:
         user_id (int): ID of the user to assign roles.
@@ -436,7 +396,8 @@ async def assign_roles_to_user(
     if not user:
         logging.error(f"User with ID {user_id} not found.")
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
 
     # Validate roles existence
     roles = []
@@ -452,10 +413,11 @@ async def assign_roles_to_user(
     # Fetch existing roles
     existing_role_ids = await user_service.get_existing_user_roles(session, user_id, role_ids)
     existing_role_names = [
-        role.name for role in roles if role.id in existing_role_ids]
+        role.name for role in roles if role.id in existing_role_ids
+    ]
 
     # Identify new roles to assign
-    new_roles = [role for role in roles if role.id not in existing_role_ids]
+    new_roles = [role for role in roles if role.id]
     new_role_ids = [role.id for role in new_roles]
 
     if not new_roles:

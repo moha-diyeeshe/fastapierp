@@ -36,6 +36,7 @@
 
 
 
+from api.core.menu.models import Menu
 from sqlmodel import SQLModel, Field, Relationship
 from typing import Optional, List
 
@@ -47,12 +48,19 @@ class Permission(SQLModel, table=True):
     name: str = Field(max_length=100, unique=True)
     description: Optional[str] = Field(default=None, max_length=255)
     menu_id: Optional[int] = Field(default=None, foreign_key="menus.id")
+    # disabled: bool = Field(default=False, index=True)  # Soft delete indicator
 
     # Permissions → Menus (Many-to-One)
-    menu: Optional["Menu"] = Relationship(back_populates="permissions")
+    menu: Optional[Menu] = Relationship(back_populates="permissions")
 
     # Permissions → Roles (Many-to-Many via RolePermissionLink)
     role_links: List["RolePermissionLink"] = Relationship(back_populates="permission")
+
+
+
+    @property
+    def roles(self) -> List["Role"]:
+        return [link.role for link in self.role_links]
 
 
 class RolePermissionLink(SQLModel, table=True):

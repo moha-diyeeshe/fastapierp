@@ -31,6 +31,10 @@ class User(SQLModel, table=True):
     # division_approve_role_id: Optional[int] = Field(default=None, foreign_key="role.id")
     scm_request: bool = Field(default=False, alias='scm_request')
 
+    @property
+    def roles(self) -> List["Role"]:
+        return [link.role for link in self.role_links]
+
     # employee: Optional["Employee"] = Relationship(back_populates="users")
     # branches: List["Branch"] = Relationship(back_populates="users", link_model=UserBranch)
     # branch: Optional["Branch"] = Relationship(back_populates="users")

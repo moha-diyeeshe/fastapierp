@@ -6,6 +6,8 @@ from sqlalchemy.orm import joinedload
 from fastapi import HTTPException, status
 from api.core.permissions.models import Permission
 from api.core.menu.models import Menu
+from sqlalchemy.orm import selectinload
+
 
 
 class PermissionService:
@@ -65,20 +67,34 @@ class PermissionService:
         await session.delete(permission)
         await session.commit()
 
-    async def get_all_permissions_query(
-        self, session: AsyncSession, query: Optional[str] = None
-    ) -> List[Permission]:
+    async def get_all_permissions_query(self, session: AsyncSession, query: Optional[str] = None):
         """
-        Query to fetch all permissions, optionally filtered by a search query.
+        Fetch all permissions with their associated menus, with optional filtering.
         """
-        statement = select(Permission).options(joinedload(Permission.menu))
-        if query:
-            statement = statement.where(Permission.name.ilike(f"%{query}%"))
-        result = await session.execute(statement)
-        return result.scalars().all()
+        stmt = (
+            select(Permission)
+            .options(selectinload(Permission.menu))  # Eagerly load the menu relationship
+        )
 
-    async def get_permission_by_id_query(self, session: AsyncSession, permission_id: int) -> Optional[Permission]:
+        if query:
+            stmt = stmt.where(Permission.name.ilike(f"%{query}%"))
+
+        result = await session.execute(stmt)
+        return result.scalars().all()  # Return all permissions
+
+    
+    
+    
+    async def get_permission_by_id_query(self,session: AsyncSession, permission_id: int):
         """
-        Query to fetch a permission by its ID.
+        Query to fetch a permission by its ID, including the menu relationship.
         """
-        return await session.get(Permission, permission_id)
+        stmt = (
+            select(Permission)
+            .where(Permission.id == permission_id)
+            .options(selectinload(Permission.menu))  # Eagerly load the menu relationship
+        )
+        result = await session.execute(stmt)
+        permission = result.scalars().first()
+
+        return permission
