@@ -118,9 +118,8 @@ class UserService:
         await session.refresh(user)
         return user
 
-
     async def get_existing_user_roles(
-            self, session: AsyncSession, user_id: int,role_id:int
+            self, session: AsyncSession, user_id: int, role_id: int
     ):
         """
 Fetch all existing permissions for a given role.
@@ -160,7 +159,7 @@ List[Permission]: A list of existing permissions for the role.
             session.add(UserRoleLink(user_id=user_id, role_id=role_id))
         await session.commit()
 
-    async def get_all_users_with_hierarchy(self,session: AsyncSession) -> List[User]:
+    async def get_all_users_with_hierarchy(self, session: AsyncSession) -> List[User]:
         """
         Fetch all users with their roles, permissions, and menus.
         """
@@ -178,9 +177,7 @@ List[Permission]: A list of existing permissions for the role.
             )
         )
         result = await session.exec(stmt)
-        return result.scalars().all()
-
-
+        return result.all()
 
     async def get_user_with_hierarchy(self, session: AsyncSession, user_id: int):
         """

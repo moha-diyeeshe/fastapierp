@@ -44,21 +44,21 @@ async def create_role(role_data: RoleCreateModel, session: AsyncSession = Depend
         )
 
     # Convert the created role to RoleModel
-    role_model = RoleModel.from_orm(created_role)
+    role_model = RoleModel.model_validate(created_role)
 
     # Return the success message and the role
     return RoleCreationResponseModel(
-        message=f"Role '{created_role.name}' created successfully.",
+        message=f"Role {role_model.name} created successfully.",
         role=role_model
     )
 
 
 @role_router.get("/roles", response_model=PaginatedRolesResponse)
 async def get_roles(
-    query: Optional[str] = Query(None, description="Filter roles by name"),
-    limit: int = Query(10, description="Limit the number of roles returned"),
-    offset: int = Query(0, description="Offset for pagination"),
-    session: AsyncSession = Depends(get_session),
+        query: Optional[str] = Query(None, description="Filter roles by name"),
+        limit: int = Query(10, description="Limit the number of roles returned"),
+        offset: int = Query(0, description="Offset for pagination"),
+        session: AsyncSession = Depends(get_session),
 ):
     """
     Retrieve all roles with optional filtering and pagination, including nested permissions and menus.
@@ -81,8 +81,6 @@ async def get_roles(
     }
 
 
-
-
 @role_router.get("/get/{role_id}", response_model=RoleModel)
 async def get_role(role_id: int, session: AsyncSession = Depends(get_session)):
     """
@@ -97,12 +95,11 @@ async def get_role(role_id: int, session: AsyncSession = Depends(get_session)):
     return role
 
 
-
 @role_router.put("/update/{role_id}", response_model=RoleCreationResponseModel)
 async def update_role(
-    role_id: int,
-    role_data: RoleUpdateModel,
-    session: AsyncSession = Depends(get_session),
+        role_id: int,
+        role_data: RoleUpdateModel,
+        session: AsyncSession = Depends(get_session),
 ):
     """
     Update a role by its ID and return it with all associated relationships.
@@ -131,14 +128,13 @@ async def update_role(
         )
 
     # Convert to RoleModel
-    role_model = RoleModel.from_orm(updated_role)
+    role_model = RoleModel.model_validate(updated_role)
 
     # Return the response
     return RoleCreationResponseModel(
-        message=f"Role '{updated_role.name}' updated successfully.",
+        message=f"Role '{role_model.name}' updated successfully.",
         role=role_model
     )
-
 
 
 @role_router.delete("/delete/{role_id}", status_code=status.HTTP_200_OK)
@@ -156,55 +152,10 @@ async def delete_role(role_id: int, session: AsyncSession = Depends(get_session)
     return {"message": f"Role with ID {role_id} has been deleted."}
 
 
-# @role_router.post("/assign-permissions", response_model=AssignPermissionsResponseModel)
-# async def assign_permissions_to_role(
-#     assign_data: AssignPermissionsSchema,
-#     session: AsyncSession = Depends(get_session),
-# ):
-#     """
-#     Assign permissions to a role after removing all existing permissions.
-#     """
-#     # Validate role existence
-#     role = await role_service.get_role_by_id(session, assign_data.role_id)
-#     if not role:
-#         raise HTTPException(
-#             status_code=status.HTTP_404_NOT_FOUND,
-#             detail=f"Role with ID {assign_data.role_id} not found."
-#         )
-
-#     # Validate permission existence
-#     permissions = []
-#     for permission_id in assign_data.permission_ids:
-#         permission = await role_service.get_permission_by_id(session, permission_id)
-#         if not permission:
-#             raise HTTPException(
-#                 status_code=status.HTTP_404_NOT_FOUND,
-#                 detail=f"Permission with ID {permission_id} not found."
-#             )
-#         permissions.append(permission)
-
-#     # Remove existing permissions and assign new ones
-#     await role_service.delete_existing_permissions(session, assign_data.role_id)
-#     await role_service.add_permissions_to_role(session, assign_data.role_id, assign_data.permission_ids)
-
-#     return {
-#         "message": "Permissions assigned successfully.",
-#         "new_permissions": [perm.name for perm in permissions],
-#     }
-
-
-
-
-
-
-
-
-
-
 @role_router.post("/assign-permissions", response_model=AssignPermissionsResponseModel)
 async def assign_permissions_to_role(
-    assign_data: AssignPermissionsSchema,
-    session: AsyncSession = Depends(get_session),
+        assign_data: AssignPermissionsSchema,
+        session: AsyncSession = Depends(get_session),
 ):
     """
     Assign permissions to a role after removing all existing permissions.

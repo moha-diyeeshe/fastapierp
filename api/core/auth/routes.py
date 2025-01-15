@@ -4,7 +4,7 @@ from typing import Any, Dict, List
 
 from api.core.roles.schemas import AssignRolesSchema
 import pyotp
-from fastapi import APIRouter, Depends, status, BackgroundTasks,Request
+from fastapi import APIRouter, Depends, status, BackgroundTasks, Request
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -143,7 +143,7 @@ async def verify_user_account(token: str, session: AsyncSession = Depends(get_se
 async def login_users(login_data: UserLoginModel, session: AsyncSession = Depends(get_session)):
     phone = login_data.phone
     password = login_data.password
-    user = await user_service.get_user_by_phone(session=session,phone=phone)
+    user = await user_service.get_user_by_phone(session=session, phone=phone)
     if user is not None:
         password_valid = verify_check_password(user.password_hash, password)
         if password_valid:
@@ -341,6 +341,7 @@ async def get_all_users_with_hierarchy(session: AsyncSession = Depends(get_sessi
     users = await user_service.get_all_users_with_hierarchy(session)
     return users  # Pydantic models automatically handle serialization
 
+
 @auth_router.get("/users/{user_id}", response_model=UserModel, dependencies=[
     Depends(RoleChecker(allowed_permissions=["users"]))])
 async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
@@ -353,28 +354,20 @@ async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
     return user
 
 
-
-
-
-
-
-
-
 @auth_router.post(
     "/assign-roles",
     response_model=AssignRolesResponseModel,
     status_code=status.HTTP_200_OK,
     dependencies=[
         Depends(RoleChecker(
-                    allowed_roles=["admin"],
-                    allowed_permissions=["users"]  # Or users with the "assign_roles" permission
+            allowed_permissions=["users"]  # Or users with the "assign_roles" permission
         ))
     ],
 )
 async def assign_roles_to_user(
-    user_id: int,
-    role_ids: List[int],
-    session: AsyncSession = Depends(get_session),
+        user_id: int,
+        role_ids: List[int],
+        session: AsyncSession = Depends(get_session),
 ):
     """
     Assign roles to a user after identifying new and existing roles.

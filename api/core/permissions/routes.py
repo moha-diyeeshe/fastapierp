@@ -94,7 +94,7 @@ async def update_permission(
         )
 
     # Check if updating `name`, ensure it doesn't duplicate an existing permission (other than itself)
-    if permission_data.name and permission_data.name != permission.name:
+    if permission_data and permission_data.name != permission.name:
         existing_permission = await permission_service.check_permission_exists(session, permission_data.name)
         if existing_permission and existing_permission.id != permission.id:
             raise HTTPException(

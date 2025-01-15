@@ -23,8 +23,8 @@ class MenuService:
         statement = select(Menu)
         if query:
             statement = statement.where(Menu.name.ilike(f"%{query}%"))
-        result = await session.execute(statement)
-        return result.scalars().all()
+        result = await session.exec(statement)
+        return result.all()
         # result = await session.exec(select(Menu))
         # return result.all()
 

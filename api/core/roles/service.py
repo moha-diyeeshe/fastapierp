@@ -7,7 +7,6 @@ from .models import Role
 from sqlalchemy.orm import selectinload
 
 
-
 class RoleService:
     async def get_role_by_id(self, session: AsyncSession, role_id: int) -> Optional[Role]:
         """
@@ -20,8 +19,8 @@ class RoleService:
         Fetch a role by its name.
         """
         statement = select(Role).where(Role.name == name)
-        result = await session.execute(statement)
-        return result.scalar_one_or_none()
+        result = await session.exec(statement)
+        return result.first()
 
     async def get_all_roles(self, session: AsyncSession, query: Optional[str] = None) -> List[Role]:
         """
@@ -37,10 +36,8 @@ class RoleService:
         if query:
             stmt = stmt.where(Role.name.ilike(f"%{query}%"))
 
-        result = await session.execute(stmt)
-        return result.scalars().all()
-
-
+        result = await session.exec(stmt)
+        return result.all()
 
     async def get_role_with_relationships(self, session: AsyncSession, role_id: int) -> Optional[Role]:
         """
@@ -55,11 +52,8 @@ class RoleService:
                 .selectinload(Permission.menu),  # Eager load Menu
             )
         )
-        result = await session.execute(stmt)
-        return result.scalars().first()
-
-
-
+        result = await session.exec(stmt)
+        return result.first()
 
     async def create_role(self, session: AsyncSession, role_data: Role) -> Role:
         """
@@ -69,7 +63,6 @@ class RoleService:
         await session.commit()
         await session.refresh(role_data)  # Refresh to get the assigned ID
         return role_data
-
 
     async def update_role(self, session: AsyncSession, role: Role) -> Role:
         """
@@ -96,15 +89,13 @@ class RoleService:
         """
         Remove all permissions for a specific role.
         """
-        await session.execute(
+        await session.exec(
             delete(RolePermissionLink).where(RolePermissionLink.role_id == role_id)
         )
         await session.commit()
 
-
-
     async def get_existing_permissions(
-        self, session: AsyncSession, role_id: int
+            self, session: AsyncSession, role_id: int
     ) -> List[Permission]:
         """
         Fetch all existing permissions for a given role.
@@ -116,10 +107,10 @@ class RoleService:
         Returns:
             List[Permission]: A list of existing permissions for the role.
         """
-        existing_links = await session.execute(
+        existing_links = await session.exec(
             select(RolePermissionLink).where(RolePermissionLink.role_id == role_id)
         )
-        existing_links = existing_links.scalars().all()
+        existing_links = existing_links.all()
 
         existing_permissions = []
         for link in existing_links:
@@ -128,9 +119,8 @@ class RoleService:
                 existing_permissions.append(permission)
         return existing_permissions
 
-
     async def add_permissions_to_role(
-        self, session: AsyncSession, role_id: int, permission_ids: List[int]
+            self, session: AsyncSession, role_id: int, permission_ids: List[int]
     ) -> None:
         """
         Assign new permissions to a role.
@@ -138,6 +128,3 @@ class RoleService:
         for permission_id in permission_ids:
             session.add(RolePermissionLink(role_id=role_id, permission_id=permission_id))
         await session.commit()
-
-
-

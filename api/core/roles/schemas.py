@@ -31,11 +31,6 @@ class RoleModel(BaseModel):
         from_attributes = True
 
 
-
-
-
-
-
 class RoleUpdateModel(BaseModel):
     name: Optional[str] = Field(None, max_length=50, example="Manager")
     description: Optional[str] = Field(None, max_length=255, example="Updated role description")
@@ -52,10 +47,6 @@ class RoleUpdateModel(BaseModel):
     }
 
 
-
-
-
-
 class PaginatedRolesResponse(BaseModel):
     roles: List[RoleModel]
     total: int
@@ -64,21 +55,12 @@ class PaginatedRolesResponse(BaseModel):
     query: Optional[str] = None
 
 
-
-
-
-
-
-
-
 class RoleCreationResponseModel(BaseModel):
     message: str
     role: RoleModel = []
 
     class Config:
         orm_mode = True
-
-
 
 
 class AssignRolesSchema(BaseModel):
@@ -94,10 +76,6 @@ class AssignRolesSchema(BaseModel):
         }
 
 
-
-
-
-
 class AssignPermissionsSchema(BaseModel):
     role_id: int
     permission_ids: List[int]
@@ -106,6 +84,7 @@ class AssignPermissionsSchema(BaseModel):
 class AssignPermissionsResponseModel(BaseModel):
     message: str
     new_permissions: List[str]
+
     # existing_permissions: List[str]
 
     class Config:

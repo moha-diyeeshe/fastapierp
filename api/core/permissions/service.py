@@ -30,8 +30,8 @@ class PermissionService:
         Check if a permission with the given name exists.
         """
         query = select(Permission).where(Permission.name == name)
-        result = await session.execute(query)
-        return result.scalar_one_or_none()
+        result = await session.exec(query)
+        return result.first()
     
 
 
@@ -47,8 +47,8 @@ class PermissionService:
             bool: True if the menu exists, False otherwise.
         """
         query = select(Menu).where(Menu.id == menu_id)
-        result = await session.execute(query)
-        return result.scalar_one_or_none() is not None
+        result = await session.exec(query)
+        return result.first() is not None
 
     async def update_permission_query(self, session: AsyncSession, permission: Permission, update_data: dict) -> Permission:
         """
@@ -79,8 +79,8 @@ class PermissionService:
         if query:
             stmt = stmt.where(Permission.name.ilike(f"%{query}%"))
 
-        result = await session.execute(stmt)
-        return result.scalars().all()  # Return all permissions
+        result = await session.exec(stmt)
+        return result.all()  # Return all permissions
 
     
     
@@ -94,7 +94,7 @@ class PermissionService:
             .where(Permission.id == permission_id)
             .options(selectinload(Permission.menu))  # Eagerly load the menu relationship
         )
-        result = await session.execute(stmt)
-        permission = result.scalars().first()
+        result = await session.exec(stmt)
+        permission = result.first()
 
         return permission

@@ -10,7 +10,6 @@ logger.disabled = True
 
 
 def register_middleware(app: FastAPI):
-
     @app.middleware("http")
     async def custom_logging(request: Request, call_next):
         start_time = time.time()
@@ -33,5 +32,5 @@ def register_middleware(app: FastAPI):
 
     app.add_middleware(
         TrustedHostMiddleware,
-        allowed_hosts=["localhost", "127.0.0.1" ,"bookly-api-dc03.onrender.com","0.0.0.0"],
+        allowed_hosts=["localhost", "127.0.0.1", "0.0.0.0"],
     )
