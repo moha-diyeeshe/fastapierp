@@ -1,6 +1,6 @@
 from celery import Celery
 
-from api.auth.schemas import EmailModel
+from api.core.auth.schemas import EmailModel
 from api.utility.mail import mail, create_message
 from asgiref.sync import async_to_sync
 import logging

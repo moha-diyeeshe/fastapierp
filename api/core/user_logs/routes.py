@@ -1,0 +1,57 @@
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlmodel.ext.asyncio.session import AsyncSession
+from api.core.user_logs.models import UserLog
+from api.core.user_logs.schemas import PaginatedUserLogsResponse, UserLogCreateModel, UserLogRead
+from api.core.user_logs.service import UserLogsService
+from api.db.main import get_session
+from api.utility.dependencies import RoleChecker
+
+user_logs_router = APIRouter()
+user_logs_service = UserLogsService()
+
+
+# Create a new user log
+@user_logs_router.post("/logs", status_code=status.HTTP_201_CREATED)
+async def create_log(user_log_data: UserLogCreateModel, session: AsyncSession = Depends(get_session)):
+    new_user_logs = await user_logs_service.create_user_log(user_log_data, session)
+    return {
+        "message": "UserLogs Created Successfully !",
+        "user_id": new_user_logs.user_id,
+        "action": new_user_logs.action,
+        "ip_address": new_user_logs.ip_address,
+        "details": new_user_logs.details
+    }
+
+
+# Get all user logs
+@user_logs_router.get("/logs", response_model=PaginatedUserLogsResponse,
+                      dependencies=[Depends(RoleChecker(allowed_permissions=["user_logs"]))])
+async def read_logs(
+        query: Optional[str] = Query(None),
+        limit: int = Query(10, description="Limit the number of UserLogs returned"),
+        offset: int = Query(0, description="Offset for pagination"),
+        session: AsyncSession = Depends(get_session)):
+    userlogs = await user_logs_service.get_all_user_logs(session, query=query)
+    total = len(userlogs)
+    paginated_userlogs = userlogs[offset: offset + limit] if limit != -1 else userlogs
+    return {
+        "userlogs": paginated_userlogs,
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "query": query,
+    }
+
+
+# Get a user log by ID
+@user_logs_router.get("/logs/{id}", response_model=UserLog)
+async def get_log(id: int, session: AsyncSession = Depends(get_session)):
+    # logs = user_logs_service.get_user_log_by_id(id=id,session=session)
+    logs = await user_logs_service.get_user_log_by_id(id=id, session=session)
+    if not logs:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"UserLog with ID {id} not found"
+        )
+    return logs
