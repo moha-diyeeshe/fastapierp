@@ -1,13 +1,11 @@
 from typing import List, Optional
 from api.core.permissions.schemas import PermissionModel
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 
 
 class RoleCreateModel(BaseModel):
     name: str = Field(..., max_length=50, example="Admin")
     description: Optional[str] = Field(None, max_length=255, example="Administrator role with full access")
-
-
 
     @field_validator("name")
     def validate_name(cls, value):
@@ -33,20 +31,12 @@ class RoleModel(BaseModel):
     name: str
     description: Optional[str]
     permissions: List[PermissionModel] = []  # Permissions are nested here
-
-    class Config:
-        orm_mode = True
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class RoleUpdateModel(BaseModel):
-    name: Optional[str] = Field(None,min_length=1, max_length=50, example="Manager")
+    name: Optional[str] = Field(None, min_length=1, max_length=50, example="Manager")
     description: Optional[str] = Field(None, max_length=255, example="Updated role description")
-
-
-
-
-   
 
     model_config = {
         "from_attributes": True,
@@ -72,21 +62,21 @@ class RoleCreationResponseModel(BaseModel):
     message: str
     role: RoleModel = []
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AssignRolesSchema(BaseModel):
     user_id: int
     role_ids: List[int]
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "user_id": 1,
                 "role_ids": [1, 2, 3]  # List of role IDs to assign to the user
             }
         }
+    )
 
 
 class AssignPermissionsSchema(BaseModel):
@@ -99,12 +89,12 @@ class AssignPermissionsResponseModel(BaseModel):
     new_permissions: List[str]
 
     # existing_permissions: List[str]
-
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "message": "Permissions assigned successfully.",
                 "new_permissions": ["View Dashboard", "Edit Users"],
                 "existing_permissions": ["Delete Records"],
             }
         }
+    )

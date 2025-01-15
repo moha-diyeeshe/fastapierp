@@ -1,5 +1,5 @@
 from api.core.menu.schemas import MenuModel
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from typing import List, Optional
 
 
@@ -8,11 +8,7 @@ class PermissionCreateModel(BaseModel):
     description: Optional[str]
     menu_id: Optional[int]
 
-
-    
-
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class PermissionUpdateModel(BaseModel):
@@ -20,8 +16,7 @@ class PermissionUpdateModel(BaseModel):
     description: Optional[str]
     menu_id: Optional[int]
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class PermissionModel(BaseModel):
@@ -30,17 +25,14 @@ class PermissionModel(BaseModel):
     description: Optional[str] = None  # Ensure this matches the DB field definition
     menu: Optional[MenuModel] = []  # Properly handle `menu` as nested data
 
-    class Config:
-        orm_mode = True
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class PermissionCreationResponseModel(BaseModel):
     message: str
     permission: PermissionModel  # Assuming PermissionModel already exists and handles nested serialization
 
-    class Config:
-        from_attributes = True  # Enables `.from_orm` for ORM models
+    model_config = ConfigDict(from_attributes=True)
 
 
 class PaginatedPermissionsResponse(BaseModel):
@@ -50,8 +42,8 @@ class PaginatedPermissionsResponse(BaseModel):
     offset: int
     query: Optional[str]
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "permissions": [
                     {"id": 1, "name": "View Reports"},
@@ -63,3 +55,4 @@ class PaginatedPermissionsResponse(BaseModel):
                 "query": "view"
             }
         }
+    )

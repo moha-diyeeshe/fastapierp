@@ -1,7 +1,7 @@
 from typing import List, Optional
 from datetime import datetime
 from api.core.roles.schemas import RoleModel
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 import re
 
 
@@ -81,8 +81,7 @@ class UserModel(BaseModel):
     scm_request: bool = False
     roles: List[RoleModel] = []  # Nested roles with permissions
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserBooksModel(UserModel):
@@ -117,14 +116,11 @@ class PasswordResetConfirmModel(BaseModel):
 class AssignRolesResponseModel(BaseModel):
     message: str
     new_roles: List[str] = []  # Default to an empty list
-
-    # existing_roles: List[str] = []  # Default to an empty list
-
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "message": "Roles assigned successfully.",
                 "new_roles": ["Admin", "Editor"],
                 "existing_roles": ["Viewer"]
             }
-        }
+        })

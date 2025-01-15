@@ -1,6 +1,7 @@
 import re
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, ConfigDict
 from typing import List, Optional
+
 
 class MenuModel(BaseModel):
     id: int
@@ -10,16 +11,7 @@ class MenuModel(BaseModel):
     sort_by: int
     parent_id: Optional[int] = None
 
-    class Config:
-        orm_mode = True  # Enable compatibility with ORM objects
-        from_attributes = True
-
-
-
-
-
-
-
+    model_config = ConfigDict(from_attributes=True)
 
 
 class MenuUpdate(BaseModel):
@@ -29,10 +21,7 @@ class MenuUpdate(BaseModel):
     sort_by: int
     parent_id: Optional[int] = None
 
-    class Config:
-        orm_mode = True  
-
-
+    model_config = ConfigDict(from_attributes=True)
 
     @field_validator("name")
     def validate_name(cls, value: str) -> str:
@@ -45,7 +34,6 @@ class MenuUpdate(BaseModel):
         if not re.fullmatch(r"^[a-zA-Z]+$", value):
             raise ValueError("Name must contain only uppercase and lowercase letters (A-Z, a-z).")
         return value
-    
 
     @field_validator("url")
     def validate_url(cls, value: str) -> str:
@@ -55,8 +43,7 @@ class MenuUpdate(BaseModel):
         if not re.fullmatch(r"^(/[a-zA-Z]+)+$", value):
             raise ValueError("URL must start with '/' and contain only uppercase and lowercase letters (A-Z, a-z).")
         return value
-    
-   
+
 
 class MenuReadModel:
     id: int
@@ -65,14 +52,13 @@ class MenuReadModel:
     icon: Optional[str] = None  # Icon representation of the menu, default to None
 
 
-
 class MenuCreateModel(BaseModel):
     name: str
     url: Optional[str] = None
     icon: Optional[str] = None
     sort_by: int
     parent_id: Optional[int] = None
-    
+
     @field_validator("name")
     def validate_name(cls, value: str) -> str:
         """
@@ -98,4 +84,3 @@ class PaginatedMenusResponse(BaseModel):
     limit: int
     offset: int
     query: Optional[str] = None
-    

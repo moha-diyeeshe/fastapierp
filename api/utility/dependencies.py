@@ -3,7 +3,6 @@ import logging
 from fastapi import Depends, Request, status
 from fastapi.exceptions import HTTPException
 from fastapi.security import HTTPBearer
-from fastapi.security.http import HTTPAuthorizationCredentials
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from api.db.main import get_session
@@ -90,19 +89,17 @@ async def get_current_user(
 #         raise InsufficientPermission()
 
 
-
-
-
-
 from typing import List, Optional
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+
 
 class RoleChecker:
     def __init__(self, allowed_permissions: Optional[List[str]] = None):
         self.allowed_permissions = allowed_permissions or []
 
-    async def __call__(self, current_user: Users = Depends(get_current_user), session: AsyncSession = Depends(get_session)):
+    async def __call__(self, current_user: Users = Depends(get_current_user),
+                       session: AsyncSession = Depends(get_session)):
         # Check if the user is verified
         if not current_user.is_verified:
             raise AccountNotVerified()
@@ -115,6 +112,5 @@ class RoleChecker:
             return True  # Permission is allowed, grant access directly
 
         # If neither roles nor permissions allow access, deny
-        logging.error(f"you have not insuficient ------{InsufficientPermission()}")
+        logging.error(f"you have not insuficient ------")
         raise InsufficientPermission()
-
