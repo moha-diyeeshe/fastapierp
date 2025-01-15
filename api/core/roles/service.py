@@ -10,9 +10,13 @@ from sqlalchemy.orm import selectinload
 class RoleService:
     async def get_role_by_id(self, session: AsyncSession, role_id: int) -> Optional[Role]:
         """
-        Fetch a role by its ID.
+        Fetch an active (non-disabled) role by its ID.
         """
-        return await session.get(Role, role_id)
+        stmt = select(Role).where(Role.id == role_id, Role.disable == False)  # Exclude disabled roles
+        result = await session.exec(stmt)
+        role = result.first()
+
+        return role
 
     async def get_role_by_name(self, session: AsyncSession, name: str) -> Optional[Role]:
         """
@@ -22,12 +26,16 @@ class RoleService:
         result = await session.exec(statement)
         return result.first()
 
+
+
+
     async def get_all_roles(self, session: AsyncSession, query: Optional[str] = None) -> List[Role]:
         """
         Fetch all roles, including permissions and menus, optionally filtered by a query string.
         """
         stmt = (
             select(Role)
+            .where(Role.disable == False)
             .options(
                 selectinload(Role.role_links).selectinload(RolePermissionLink.permission).selectinload(Permission.menu)
             )
@@ -45,7 +53,7 @@ class RoleService:
         """
         stmt = (
             select(Role)
-            .where(Role.id == role_id)
+            .where(Role.id == role_id,Role.disable == False)
             .options(
                 selectinload(Role.role_links)  # Eager load RolePermissionLink
                 .selectinload(RolePermissionLink.permission)  # Eager load Permission
@@ -74,16 +82,15 @@ class RoleService:
 
     async def delete_role(self, session: AsyncSession, role: Role) -> None:
         """
-        Delete a role from the database.
+        Delete a role from the database in soft.
         """
-        await session.delete(role)
-        await session.commit()
+        role.disable = True  # Mark the role as disabled
+        await session.commit()  # Commit the changes to the database
+        await session.refresh(role)  # Refresh the role instance to reflect the latest state
+        return role
 
-    async def get_permission_by_id(self, session: AsyncSession, permission_id: int) -> Optional[Permission]:
-        """
-        Fetch a permission by its ID.
-        """
-        return await session.get(Permission, permission_id)
+
+   
 
     async def delete_existing_permissions(self, session: AsyncSession, role_id: int) -> None:
         """
@@ -93,6 +100,9 @@ class RoleService:
             delete(RolePermissionLink).where(RolePermissionLink.role_id == role_id)
         )
         await session.commit()
+
+
+
 
     async def get_existing_permissions(
             self, session: AsyncSession, role_id: int
@@ -118,6 +128,11 @@ class RoleService:
             if permission:
                 existing_permissions.append(permission)
         return existing_permissions
+
+
+
+
+
 
     async def add_permissions_to_role(
             self, session: AsyncSession, role_id: int, permission_ids: List[int]

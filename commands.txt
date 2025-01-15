@@ -2,6 +2,14 @@ alembic init -t async migrations
 alembic revision --autogenerate -m "Initial migration"
 alembic upgrade head
 
+
+
+
+
+
+# after deleting the alembic migration in database
+alembic stamp head   
+
 export PYTHONWARNINGS="ignore"
 sudo apt update
 sudo apt install -y build-essential zlib1g-dev libncurses5-dev libgdbm-dev libnss3-dev \

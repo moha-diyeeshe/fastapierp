@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from typing import List, Optional
 from sqlmodel.ext.asyncio.session import AsyncSession
+from api.core.permissions.service import PermissionService
 from api.db.main import get_session
+from api.utility.dependencies import RoleChecker
 from .schemas import (
     AssignPermissionsResponseModel,
     AssignPermissionsSchema,
@@ -16,9 +18,15 @@ from .models import Role
 
 role_router = APIRouter()
 role_service = RoleService()
+permission_service = PermissionService()
 
 
-@role_router.post("/create", response_model=RoleCreationResponseModel, status_code=status.HTTP_201_CREATED)
+@role_router.post(
+    "/add",
+    response_model=RoleCreationResponseModel,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(RoleChecker(allowed_permissions=["add_role"]))]
+)
 async def create_role(role_data: RoleCreateModel, session: AsyncSession = Depends(get_session)):
     """
     Create a new role and return it with all associated data and a success message.
@@ -53,10 +61,17 @@ async def create_role(role_data: RoleCreateModel, session: AsyncSession = Depend
     )
 
 
-@role_router.get("/roles", response_model=PaginatedRolesResponse)
+
+
+
+@role_router.get("/roles", response_model=PaginatedRolesResponse,
+                 dependencies=[
+                     Depends(RoleChecker(allowed_permissions=["role"]))]
+                 )
 async def get_roles(
         query: Optional[str] = Query(None, description="Filter roles by name"),
-        limit: int = Query(10, description="Limit the number of roles returned"),
+        limit: int = Query(
+            10, description="Limit the number of roles returned"),
         offset: int = Query(0, description="Offset for pagination"),
         session: AsyncSession = Depends(get_session),
 ):
@@ -81,7 +96,8 @@ async def get_roles(
     }
 
 
-@role_router.get("/get/{role_id}", response_model=RoleModel)
+@role_router.get("/get/{role_id}", response_model=RoleModel,
+                 dependencies=[Depends(RoleChecker(allowed_permissions=["role"]))])
 async def get_role(role_id: int, session: AsyncSession = Depends(get_session)):
     """
     Retrieve a role by its ID with permissions and menus.
@@ -95,7 +111,8 @@ async def get_role(role_id: int, session: AsyncSession = Depends(get_session)):
     return role
 
 
-@role_router.put("/update/{role_id}", response_model=RoleCreationResponseModel)
+@role_router.put("/update/{role_id}", response_model=RoleCreationResponseModel,
+                 dependencies=[Depends(RoleChecker(allowed_permissions=["update_role"]))])
 async def update_role(
         role_id: int,
         role_data: RoleUpdateModel,
@@ -137,7 +154,8 @@ async def update_role(
     )
 
 
-@role_router.delete("/delete/{role_id}", status_code=status.HTTP_200_OK)
+@role_router.delete("/delete/{role_id}", status_code=status.HTTP_200_OK,
+                    dependencies=[Depends(RoleChecker(allowed_permissions=["delete_role"]))])
 async def delete_role(role_id: int, session: AsyncSession = Depends(get_session)):
     """
     Delete a role by its ID.
@@ -152,7 +170,8 @@ async def delete_role(role_id: int, session: AsyncSession = Depends(get_session)
     return {"message": f"Role with ID {role_id} has been deleted."}
 
 
-@role_router.post("/assign-permissions", response_model=AssignPermissionsResponseModel)
+@role_router.post("/assign-permissions", response_model=AssignPermissionsResponseModel,
+                  dependencies=[Depends(RoleChecker(allowed_permissions=["assign_permission_to_role"]))])
 async def assign_permissions_to_role(
         assign_data: AssignPermissionsSchema,
         session: AsyncSession = Depends(get_session),
@@ -178,7 +197,7 @@ async def assign_permissions_to_role(
     # Fetch and validate new permissions
     permissions = []
     for permission_id in assign_data.permission_ids:
-        permission = await role_service.get_permission_by_id(session, permission_id)
+        permission = await permission_service.get_permission_by_id_query(session, permission_id)
         if not permission:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

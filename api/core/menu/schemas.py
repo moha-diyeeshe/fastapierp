@@ -34,6 +34,30 @@ class MenuUpdate(BaseModel):
 
 
 
+    @field_validator("name")
+    def validate_name(cls, value: str) -> str:
+        """
+        Ensure the name is not null, not empty, not just whitespace, and contains only A-Z or a-z.
+        """
+        value = value.strip()  # Remove leading and trailing whitespace
+        if not value:
+            raise ValueError("Name must not be null, empty, or consist only of whitespace.")
+        if not re.fullmatch(r"^[a-zA-Z]+$", value):
+            raise ValueError("Name must contain only uppercase and lowercase letters (A-Z, a-z).")
+        return value
+    
+
+    @field_validator("url")
+    def validate_url(cls, value: str) -> str:
+        """
+        Ensure the URL starts with `/` and contains only uppercase and lowercase letters (A-Z, a-z).
+        """
+        if not re.fullmatch(r"^(/[a-zA-Z]+)+$", value):
+            raise ValueError("URL must start with '/' and contain only uppercase and lowercase letters (A-Z, a-z).")
+        return value
+    
+   
+
 class MenuReadModel:
     id: int
     name: str

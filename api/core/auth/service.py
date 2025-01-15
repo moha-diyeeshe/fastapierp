@@ -1,9 +1,10 @@
 from typing import List, Optional
 import logging
+
 from api.core.permissions.models import Permission, RolePermissionLink
 from api.core.roles.models import Role, UserRoleLink
 from api.utility.errors import UserAlreadyExists, UserNotFound
-from sqlmodel import select, or_
+from sqlmodel import select, or_,and_
 from sqlmodel.ext.asyncio.session import AsyncSession
 from api.core.auth.models import User
 from api.utility.totp import TOTPService
@@ -24,8 +25,10 @@ class UserService:
             phone: Optional[str] = None,
             email: Optional[str] = None
     ):
+        
+        print(f"----Received Data: username={username}, phone={phone}, email={email}----")
         # Build the query conditionally based on the provided arguments
-        filters = []
+        filters = [User.disable == False]  # Ensure the user is not disabled
         if phone:
             filters.append(User.phone == phone)
         if username:
@@ -33,20 +36,24 @@ class UserService:
         if email:
             filters.append(User.email == email)
         # Combine filters using `or_`
-        statement = select(User).where(or_(*filters))
-        # statement = select(User).where(User.phone == phone)
+        statement = select(User).where(and_(*filters))
+        print(statement)
 
         result = await session.exec(statement)
 
         user = result.first()
+        print(user)
 
         return user
 
-    async def get_user_by_id(self, session: AsyncSession, role_id: int) -> Optional[Role]:
+    async def get_user_by_id(self, session: AsyncSession, user_id: int) -> Optional[User]:
         """
-        Retrieve a role by its ID.
+        Retrieve a user by their ID, excluding disabled users.
         """
-        return await session.get(User, role_id)
+        statement = select(User).where(User.id == user_id, User.disable == False)
+        result = await session.exec(statement)
+        return result.first()
+
 
     async def user_exists(
             self,
@@ -55,8 +62,12 @@ class UserService:
             phone: Optional[str] = None,
             email: Optional[str] = None
     ):
-        user = await self.get_user_by_phone(session, username, phone, email)
+        user = await self.get_user_by_phone(session=session, username=username, phone=phone, email=email)
         return True if user is not None else False
+
+
+
+
 
     async def create_user(self, user_data: UserCreateModel, session: AsyncSession):
         user_data_dict = user_data.model_dump()
@@ -83,7 +94,7 @@ class UserService:
 
     async def update_user_session_token(self, user_id: int, secret: str, session: AsyncSession):
         # Query the user asynchronously
-        result = await session.exec(select(User).filter(User.id == user_id))
+        result = await session.exec(select(User).filter(User.id == user_id,User.disable==False))
         user = result.first()
 
         if not user:
@@ -105,7 +116,7 @@ class UserService:
 
     async def update_user_session_token(self, user_id: int, secret: str, session: AsyncSession):
         # Query the user asynchronously
-        result = await session.exec(select(User).filter(User.id == user_id))
+        result = await session.exec(select(User).filter(User.id == user_id,User.disable==False))
         user = result.first()
 
         if not user:

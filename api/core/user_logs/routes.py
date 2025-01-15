@@ -5,6 +5,7 @@ from api.core.user_logs.models import UserLog
 from api.core.user_logs.schemas import PaginatedUserLogsResponse, UserLogCreateModel, UserLogRead
 from api.core.user_logs.service import UserLogsService
 from api.db.main import get_session
+from api.utility.dependencies import RoleChecker
 
 user_logs_router = APIRouter()
 user_logs_service = UserLogsService()
@@ -24,7 +25,8 @@ async def create_log(user_log_data: UserLogCreateModel, session: AsyncSession = 
 
 
 # Get all user logs
-@user_logs_router.get("/logs", response_model=PaginatedUserLogsResponse)
+@user_logs_router.get("/logs", response_model=PaginatedUserLogsResponse,
+                      dependencies=[Depends(RoleChecker(allowed_permissions=["user_logs"]))])
 async def read_logs(
         query: Optional[str] = Query(None),
         limit: int = Query(10, description="Limit the number of UserLogs returned"),

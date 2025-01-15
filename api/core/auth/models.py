@@ -25,6 +25,7 @@ class User(SQLModel, table=True):
     session_token: Optional[str] = Field(default=None, max_length=100, index=True)
     user_id: Optional[str] = Field(default=None, max_length=4, unique=True, index=True)
     role_links: List["UserRoleLink"] = Relationship(back_populates="user")
+    disable: bool = Field(default=False, index=True)  # Soft delete field
     # employee_id: Optional[int] = Field(default=None, foreign_key="employee.id")
     # branch_id: Optional[int] = Field(default=None, foreign_key="branch.id")
     # dept_approve_role_id: Optional[int] = Field(default=None, foreign_key="role.id")

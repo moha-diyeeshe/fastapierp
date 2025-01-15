@@ -46,7 +46,7 @@ class PermissionService:
         Returns:
             bool: True if the menu exists, False otherwise.
         """
-        query = select(Menu).where(Menu.id == menu_id)
+        query = select(Menu).where(Menu.id == menu_id, Menu.disable == False)
         result = await session.exec(query)
         return result.first() is not None
 
@@ -62,17 +62,21 @@ class PermissionService:
 
     async def delete_permission_query(self, session: AsyncSession, permission: Permission):
         """
-        Query to delete a permission object.
+        Soft-delete a permission by setting its `disable` field to True.
         """
-        await session.delete(permission)
-        await session.commit()
+        permission.disable = True  # Set disable to True to mark it as deleted
+        await session.commit()     # Commit the change
+        await session.refresh(permission)  # Refresh the instance to reflect changes
+        return permission
+
 
     async def get_all_permissions_query(self, session: AsyncSession, query: Optional[str] = None):
         """
-        Fetch all permissions with their associated menus, with optional filtering.
+        Fetch all active (non-disabled) permissions with their associated menus, with optional filtering.
         """
         stmt = (
             select(Permission)
+            .where(Permission.disable == False)  # Exclude disabled permissions
             .options(selectinload(Permission.menu))  # Eagerly load the menu relationship
         )
 
@@ -80,21 +84,23 @@ class PermissionService:
             stmt = stmt.where(Permission.name.ilike(f"%{query}%"))
 
         result = await session.exec(stmt)
-        return result.all()  # Return all permissions
+        return result.all()  # Return all active permissions
+
 
     
     
     
-    async def get_permission_by_id_query(self,session: AsyncSession, permission_id: int):
+    async def get_permission_by_id_query(self, session: AsyncSession, permission_id: int):
         """
-        Query to fetch a permission by its ID, including the menu relationship.
+        Query to fetch an active (non-disabled) permission by its ID, including the menu relationship.
         """
         stmt = (
             select(Permission)
-            .where(Permission.id == permission_id)
+            .where(Permission.id == permission_id, Permission.disable == False)  # Exclude disabled permissions
             .options(selectinload(Permission.menu))  # Eagerly load the menu relationship
         )
         result = await session.exec(stmt)
         permission = result.first()
 
         return permission
+

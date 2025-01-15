@@ -15,13 +15,21 @@ from api.db.main import get_session
 from sqlmodel import select
 from sqlalchemy.orm import selectinload
 
+from api.utility.dependencies import RoleChecker
+
 
 
 permission_router = APIRouter()
 permission_service = PermissionService()
 
 
-@permission_router.post("/create", response_model=PermissionCreationResponseModel, status_code=201)
+
+
+
+@permission_router.post("/add", 
+                        response_model=PermissionCreationResponseModel, 
+                        status_code=201)
+                        #  dependencies=[Depends(RoleChecker(allowed_permissions=["create_permissions"]))])
 async def create_permission(
     permission_data: PermissionCreateModel, session: AsyncSession = Depends(get_session)
 ):
@@ -56,7 +64,7 @@ async def create_permission(
         )
 
     # Convert the fetched permission to the Pydantic model
-    permission_model = PermissionModel.from_orm(fetched_permission)
+    permission_model = PermissionModel.model_validate(fetched_permission)
 
     # Return the success message and the permission details
     return PermissionCreationResponseModel(
@@ -68,7 +76,12 @@ async def create_permission(
 
 
 
-@permission_router.put("/permissions/{permission_id}", response_model=PermissionCreationResponseModel)
+
+
+
+
+@permission_router.put("/update/{permission_id}", response_model=PermissionCreationResponseModel,
+                        dependencies=[Depends(RoleChecker(allowed_permissions=["update_permissions"]))])
 async def update_permission(
     permission_id: int,
     permission_data: PermissionUpdateModel,
@@ -121,7 +134,7 @@ async def update_permission(
         id=fetched_permission.id,
         name=fetched_permission.name,
         description=fetched_permission.description,
-        menu=MenuModel.from_orm(fetched_permission.menu) if fetched_permission.menu else None,
+        menu=MenuModel.model_validate(fetched_permission.menu) if fetched_permission.menu else None,
     )
 
     # Return the response
@@ -134,7 +147,14 @@ async def update_permission(
 
 
 
-@permission_router.delete("/permissions/{permission_id}", status_code=status.HTTP_200_OK)
+
+
+
+
+
+
+@permission_router.delete("/delete/{permission_id}", status_code=status.HTTP_200_OK,
+                           dependencies=[Depends(RoleChecker(allowed_permissions=["delete_permissions"]))])
 async def delete_permission(permission_id: int, session: AsyncSession = Depends(get_session)):
     """
     Delete a permission by its ID.
@@ -154,7 +174,14 @@ async def delete_permission(permission_id: int, session: AsyncSession = Depends(
 
 
 
-@permission_router.get("", response_model=PaginatedPermissionsResponse)
+
+
+
+
+
+
+@permission_router.get("", response_model=PaginatedPermissionsResponse,
+                        dependencies=[Depends(RoleChecker(allowed_permissions=["permissions"]))])
 async def get_permissions(
     query: Optional[str] = Query(None, description="Search query to filter permissions by name"),
     limit: int = Query(10, description="Number of permissions to return. Use -1 for no limit."),
@@ -183,7 +210,16 @@ async def get_permissions(
     }
 
 
-@permission_router.get("/{permission_id}", response_model=PermissionModel)
+
+
+
+
+
+
+
+
+@permission_router.get("/{permission_id}", response_model=PermissionModel,
+                        dependencies=[Depends(RoleChecker(allowed_permissions=["permissions"]))])
 async def get_permission_by_id(permission_id: int, session: AsyncSession = Depends(get_session)):
     """
     Retrieve a permission by its ID.

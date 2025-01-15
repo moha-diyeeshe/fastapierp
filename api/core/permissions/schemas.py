@@ -8,6 +8,9 @@ class PermissionCreateModel(BaseModel):
     description: Optional[str]
     menu_id: Optional[int]
 
+
+    
+
     class Config:
         orm_mode = True
 

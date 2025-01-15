@@ -8,12 +8,14 @@ from api.core.menu.models import Menu
 from api.core.menu.schemas import MenuCreateModel, MenuReadModel, MenuUpdate, PaginatedMenusResponse
 from api.core.menu.service import MenuService
 from api.db.main import get_session
+from api.utility.dependencies import RoleChecker
 
 menus_router = APIRouter()
 menu_service = MenuService()
 
 
-@menus_router.post("/menus/", status_code=status.HTTP_201_CREATED)
+@menus_router.post("/menus/", status_code=status.HTTP_201_CREATED,dependencies=[
+    Depends(RoleChecker(allowed_permissions=["add_menus"]))])
 async def create_menu(menu_data: MenuCreateModel, session: AsyncSession = Depends(get_session)):
     existing_menu = await menu_service.get_menus_by_name(session, menu_data.name)
     if existing_menu:
@@ -33,7 +35,8 @@ async def create_menu(menu_data: MenuCreateModel, session: AsyncSession = Depend
 # get All menus
 
 
-@menus_router.get("/menus/", response_model=PaginatedMenusResponse)
+@menus_router.get("/menus/", response_model=PaginatedMenusResponse,dependencies=[
+    Depends(RoleChecker(allowed_permissions=["menus"]))])
 async def get_menus(
     query: Optional[str] = Query(None),
     limit: int = Query(10, description="Limit the number of Menus returned"),
@@ -55,7 +58,11 @@ async def get_menus(
     # return menus
 
 
-@menus_router.get("/menus/{menu_id}", response_model=Menu)
+@menus_router.get(
+    "/menus/{menu_id}",
+    response_model=Menu,
+    dependencies=[Depends(RoleChecker(allowed_permissions=["menus"]))]
+)
 async def get_menu(menu_id: int, session: AsyncSession = Depends(get_session)):
     menu = await MenuService.get_menu(menu_id=menu_id, session=session)
     if not menu:
@@ -66,7 +73,11 @@ async def get_menu(menu_id: int, session: AsyncSession = Depends(get_session)):
     return menu
 
 
-@menus_router.put("/menus/{menu_id}", response_model=Menu)
+@menus_router.put(
+    "/menus/{menu_id}",
+    response_model=Menu,
+    dependencies=[Depends(RoleChecker(allowed_permissions=["update_menus"]))]
+)
 async def update_menu(
     menu_id: int,
     menu_update: MenuUpdate,
@@ -86,7 +97,11 @@ async def update_menu(
     return updated_menu
 
 
-@menus_router.delete("/menus/{menu_id}", status_code=status.HTTP_204_NO_CONTENT)
+@menus_router.delete(
+    "/menus/{menu_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(RoleChecker(allowed_permissions=["delete_menus"]))]
+)
 async def delete_menu(menu_id: int, session: AsyncSession = Depends(get_session)):
     # Call the service method to delete the menu
     menu_deleted = await MenuService.delete_menu(menu_id=menu_id, session=session)

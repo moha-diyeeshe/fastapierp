@@ -1,11 +1,19 @@
 from typing import List, Optional
 from api.core.permissions.schemas import PermissionModel
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class RoleCreateModel(BaseModel):
     name: str = Field(..., max_length=50, example="Admin")
     description: Optional[str] = Field(None, max_length=255, example="Administrator role with full access")
+
+
+
+    @field_validator("name")
+    def validate_name(cls, value):
+        if len(value.strip()) == 0:
+            raise ValueError("Role name cannot be empty or whitespace.")
+        return value
 
     model_config = {
         "from_attributes": True,
@@ -32,8 +40,13 @@ class RoleModel(BaseModel):
 
 
 class RoleUpdateModel(BaseModel):
-    name: Optional[str] = Field(None, max_length=50, example="Manager")
+    name: Optional[str] = Field(None,min_length=1, max_length=50, example="Manager")
     description: Optional[str] = Field(None, max_length=255, example="Updated role description")
+
+
+
+
+   
 
     model_config = {
         "from_attributes": True,

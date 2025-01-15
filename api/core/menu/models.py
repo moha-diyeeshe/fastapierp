@@ -15,6 +15,6 @@ class Menu(SQLModel, table=True):
     sort_by: int
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow, nullable=True)
-    # disabled: bool = Field(default=False, index=True)  # Soft delete indicator
+    disable: bool = Field(default=False, index=True)  # Soft delete field
 
     permissions: List["Permission"] = Relationship(back_populates="menu")

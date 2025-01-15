@@ -4,7 +4,7 @@ from typing import Any, Dict, List
 
 from api.core.roles.schemas import AssignRolesSchema
 import pyotp
-from fastapi import APIRouter, Depends, status, BackgroundTasks, Request
+from fastapi import APIRouter, Depends, status, BackgroundTasks
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -79,9 +79,9 @@ async def create_user_account(user_data: UserCreateModel, session: AsyncSession 
     email = user_data.email
     username = user_data.username
 
-    user_exists = await user_service.user_exists(session, username=username)
-    phone_exists = await user_service.user_exists(session, phone=phone)
-    email_exists = await user_service.user_exists(session, email=email)
+    user_exists = await user_service.user_exists(session=session, username=username)
+    phone_exists = await user_service.user_exists(session=session, phone=phone)
+    email_exists = await user_service.user_exists(session=session, email=email)
     if phone_exists:
         raise PhoneAlreadyExists()
     if email_exists:
@@ -118,10 +118,10 @@ async def create_user_account(user_data: UserCreateModel, session: AsyncSession 
 async def verify_user_account(token: str, session: AsyncSession = Depends(get_session)):
     token_data = decode_url_safe_token(token)
 
-    user_email = token_data.get("email")
+    user_phone = token_data.get("phone")
 
-    if user_email:
-        user = await user_service.get_user_by_email(user_email, session)
+    if user_phone:
+        user = await user_service.get_user_by_phone(phone=user_phone, session=session)
 
         if not user:
             raise UserNotFound()
@@ -143,7 +143,7 @@ async def verify_user_account(token: str, session: AsyncSession = Depends(get_se
 async def login_users(login_data: UserLoginModel, session: AsyncSession = Depends(get_session)):
     phone = login_data.phone
     password = login_data.password
-    user = await user_service.get_user_by_phone(session=session, phone=phone)
+    user = await user_service.get_user_by_phone(phone=phone, session=session)
     if user is not None:
         password_valid = verify_check_password(user.password_hash, password)
         if password_valid:
@@ -314,7 +314,7 @@ async def reset_account_password(
     user_email = token_data.get("email")
 
     if user_email:
-        user = await user_service.get_user_by_email(user_email, session)
+        user = await user_service.get_user_by_phone(user_email=user_email, session=session)
 
         if not user:
             raise UserNotFound()
@@ -333,7 +333,8 @@ async def reset_account_password(
     )
 
 
-@auth_router.get("/users", response_model=List[UserModel])
+@auth_router.get("/users", response_model=List[UserModel], dependencies=[
+    Depends(RoleChecker(allowed_permissions=["users"]))])
 async def get_all_users_with_hierarchy(session: AsyncSession = Depends(get_session)):
     """
     Get all users with their roles, permissions, and menus.
@@ -341,8 +342,7 @@ async def get_all_users_with_hierarchy(session: AsyncSession = Depends(get_sessi
     users = await user_service.get_all_users_with_hierarchy(session)
     return users  # Pydantic models automatically handle serialization
 
-
-@auth_router.get("/users/{user_id}", response_model=UserModel, dependencies=[
+@auth_router.get("/users/{user_id}", response_model=UserModel,dependencies=[
     Depends(RoleChecker(allowed_permissions=["users"]))])
 async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
     """
@@ -354,20 +354,27 @@ async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
     return user
 
 
+
+
+
+
+
+
+
 @auth_router.post(
     "/assign-roles",
     response_model=AssignRolesResponseModel,
     status_code=status.HTTP_200_OK,
     dependencies=[
         Depends(RoleChecker(
-            allowed_permissions=["users"]  # Or users with the "assign_roles" permission
+            allowed_permissions=["assign_roles"]  # Or users with the "assign_roles" permission
         ))
     ],
 )
 async def assign_roles_to_user(
-        user_id: int,
-        role_ids: List[int],
-        session: AsyncSession = Depends(get_session),
+    user_id: int,
+    role_ids: List[int],
+    session: AsyncSession = Depends(get_session),
 ):
     """
     Assign roles to a user after identifying new and existing roles.
@@ -410,7 +417,7 @@ async def assign_roles_to_user(
     ]
 
     # Identify new roles to assign
-    new_roles = [role for role in roles if role.id]
+    new_roles = [role for role in roles if role.id not in existing_role_ids]
     new_role_ids = [role.id for role in new_roles]
 
     if not new_roles:

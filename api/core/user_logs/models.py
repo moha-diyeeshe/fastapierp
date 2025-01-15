@@ -12,4 +12,4 @@ class UserLog(SQLModel, table=True):
     timestamp: datetime = Field(default_factory=datetime.utcnow)
     ip_address: Optional[str] = None
     details: Optional[str] = None
-    # disable: Optional[bool] = False
+    disable: bool = Field(default=False, index=True)  # Soft delete field

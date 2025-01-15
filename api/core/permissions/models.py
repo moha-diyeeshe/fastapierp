@@ -10,13 +10,14 @@ class Permission(SQLModel, table=True):
     name: str = Field(max_length=100, unique=True)
     description: Optional[str] = Field(default=None, max_length=255)
     menu_id: Optional[int] = Field(default=None, foreign_key="menus.id")
-    # disabled: bool = Field(default=False, index=True)  # Soft delete indicator
+    disable: bool = Field(default=False, index=True)  # Soft delete field
 
     # Permissions → Menus (Many-to-One)
     menu: Optional[Menu] = Relationship(back_populates="permissions")
 
     # Permissions → Roles (Many-to-Many via RolePermissionLink)
     role_links: List["RolePermissionLink"] = Relationship(back_populates="permission")
+
 
     @property
     def roles(self) -> List["Role"]:

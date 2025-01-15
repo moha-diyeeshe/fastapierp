@@ -17,6 +17,8 @@ class Role(SQLModel, table=True):
     # Roles → Permissions (Many-to-Many via RolePermissionLink)
     role_links: List["RolePermissionLink"] = Relationship(back_populates="role")
 
+    disable: bool = Field(default=False, index=True)  # Soft delete field
+
     @property
     def permissions(self) -> List["Permission"]:
         return [link.permission for link in self.role_links]
