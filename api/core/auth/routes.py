@@ -1,9 +1,6 @@
 from datetime import datetime, timedelta
 import logging
 from typing import Any, Dict, List
-
-from api.core.roles.schemas import AssignRolesSchema
-import pyotp
 from fastapi import APIRouter, Depends, status, BackgroundTasks
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
@@ -14,8 +11,7 @@ from celery_tasks import send_email
 from config import Config
 from api.db.main import get_session
 from api.db.redis import add_jti_to_blocklist
-from api.utility.errors import UserAlreadyExists, UserNotFound, InvalidCredentials, InvalidToken, \
-    InvalidTokenCredentials, EmailAlreadyExists, PhoneAlreadyExists
+from api.utility.errors import BecoException
 from api.utility.sms import HormuudSMS
 from api.utility.dependencies import (
     AccessTokenBearer,
@@ -83,12 +79,23 @@ async def create_user_account(user_data: UserCreateModel, session: AsyncSession 
     phone_exists = await user_service.user_exists(session=session, phone=phone)
     email_exists = await user_service.user_exists(session=session, email=email)
     if phone_exists:
-        raise PhoneAlreadyExists()
+        raise BecoException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            message="Phone already exists",
+            error_code="phone_exists"
+        )
     if email_exists:
-        raise EmailAlreadyExists()
+        raise BecoException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            message="Email already exists",
+            error_code="Email_exists"
+        )
     if user_exists:
-        raise UserAlreadyExists()
-
+        raise BecoException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            message="UserName already exists",
+            error_code="user_exists"
+        )
     new_user = await user_service.create_user(user_data, session)
 
     token = create_url_safe_token({"email": email})
@@ -124,8 +131,11 @@ async def verify_user_account(token: str, session: AsyncSession = Depends(get_se
         user = await user_service.get_user_by_phone(phone=user_phone, session=session)
 
         if not user:
-            raise UserNotFound()
-
+            raise BecoException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                message="User not found",
+                error_code="user_not_found"
+            )
         await user_service.update_user(user, {"is_verified": True}, session)
 
         return JSONResponse(
@@ -165,7 +175,11 @@ async def login_users(login_data: UserLoginModel, session: AsyncSession = Depend
                     }
                 )
             logging.info(response)
-    raise InvalidCredentials()
+    raise BecoException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        message="Invalid Email Or Password",
+        error_code="invalid_email_or_password",
+    )
 
 
 @auth_router.post("/totp")
@@ -212,7 +226,9 @@ async def verify_users_otp(login_data: UserTotpModel, session: AsyncSession = De
                 }
             )
 
-    raise InvalidTokenCredentials()
+    raise BecoException(status_code=status.HTTP_400_BAD_REQUEST,
+                        message="OTP Verification Or OTP Expiration Failed",
+                        error_code="OTP_verification_or_OTP_expiration_failed", )
 
 
 @auth_router.get("/generate-qr-code/{username}")
@@ -248,7 +264,11 @@ async def get_new_access_token(token_details: dict = Depends(RefreshTokenBearer(
     if datetime.fromtimestamp(expiry_timestamp) > datetime.now():
         new_access_token = create_access_token(user_data=token_details["user"])
         return JSONResponse(content={"access_token": new_access_token})
-    raise InvalidToken
+    raise BecoException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        message="Token is invalid Or expired",
+        error_code="invalid_token",
+    )
 
 
 # response_model=UserBooksModel
@@ -317,8 +337,11 @@ async def reset_account_password(
         user = await user_service.get_user_by_phone(user_email=user_email, session=session)
 
         if not user:
-            raise UserNotFound()
-
+            raise BecoException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                message="User not found",
+                error_code="user_not_found"
+            )
         passwd_hash = generate_passwd_hash(new_password)
         await user_service.update_user(user, {"password_hash": passwd_hash}, session)
 
@@ -342,7 +365,8 @@ async def get_all_users_with_hierarchy(session: AsyncSession = Depends(get_sessi
     users = await user_service.get_all_users_with_hierarchy(session)
     return users  # Pydantic models automatically handle serialization
 
-@auth_router.get("/users/{user_id}", response_model=UserModel,dependencies=[
+
+@auth_router.get("/users/{user_id}", response_model=UserModel, dependencies=[
     Depends(RoleChecker(allowed_permissions=["users"]))])
 async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
     """
@@ -352,13 +376,6 @@ async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     return user
-
-
-
-
-
-
-
 
 
 @auth_router.post(
@@ -372,9 +389,9 @@ async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
     ],
 )
 async def assign_roles_to_user(
-    user_id: int,
-    role_ids: List[int],
-    session: AsyncSession = Depends(get_session),
+        user_id: int,
+        role_ids: List[int],
+        session: AsyncSession = Depends(get_session),
 ):
     """
     Assign roles to a user after identifying new and existing roles.

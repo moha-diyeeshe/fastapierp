@@ -1,7 +1,7 @@
 from typing import List, Optional
 from api.core.permissions.models import Permission, RolePermissionLink
 from api.core.roles.models import Role, UserRoleLink
-from api.utility.errors import UserAlreadyExists, UserNotFound
+from api.utility.errors import BecoException
 from sqlmodel import select, or_, and_
 from sqlmodel.ext.asyncio.session import AsyncSession
 from api.core.auth.models import User
