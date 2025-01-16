@@ -119,7 +119,7 @@ class UserService:
         return user
 
     async def get_existing_user_roles(
-            self, session: AsyncSession, user_id: int, role_id: int
+            self, session: AsyncSession, user_id: int, role_id: Optional[list]=None
     ):
         """
 Fetch all existing permissions for a given role.
@@ -185,7 +185,7 @@ List[Permission]: A list of existing permissions for the role.
         """
         query = (
             select(User)
-            .where(User.id == user_id)
+            .where(User.id == user_id, User.disable == False)
             .options(
                 # Load roles through UserRoleLink
                 selectinload(User.role_links)

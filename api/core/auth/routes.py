@@ -425,7 +425,6 @@ async def assign_roles_to_user(
         return AssignRolesResponseModel(
             message="User already has the following roles assigned.",
             new_roles=[],
-            existing_roles=existing_role_names,
         )
 
     # Remove all existing roles
@@ -438,6 +437,5 @@ async def assign_roles_to_user(
 
     return AssignRolesResponseModel(
         message="Roles assigned successfully.",
-        new_roles=[role.name for role in new_roles],
-        existing_roles=existing_role_names,
+        new_roles=[role.name for role in new_roles]
     )

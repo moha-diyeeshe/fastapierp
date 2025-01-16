@@ -61,9 +61,6 @@ async def create_role(role_data: RoleCreateModel, session: AsyncSession = Depend
     )
 
 
-
-
-
 @role_router.get("/roles", response_model=PaginatedRolesResponse,
                  dependencies=[
                      Depends(RoleChecker(allowed_permissions=["role"]))]
@@ -191,9 +188,6 @@ async def assign_permissions_to_role(
     # Fetch existing permissions using service
     existing_permissions = await role_service.get_existing_permissions(session, assign_data.role_id)
 
-    # Remove all existing permissions for the role
-    await role_service.delete_existing_permissions(session, assign_data.role_id)
-
     # Fetch and validate new permissions
     permissions = []
     for permission_id in assign_data.permission_ids:
@@ -204,7 +198,8 @@ async def assign_permissions_to_role(
                 detail=f"Permission with ID {permission_id} not found."
             )
         permissions.append(permission)
-
+    # Remove all existing permissions for the role
+    await role_service.delete_existing_permissions(session, assign_data.role_id)
     # Assign new permissions
     await role_service.add_permissions_to_role(session, assign_data.role_id, assign_data.permission_ids)
 

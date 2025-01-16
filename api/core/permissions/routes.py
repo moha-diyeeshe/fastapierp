@@ -17,21 +17,17 @@ from sqlalchemy.orm import selectinload
 
 from api.utility.dependencies import RoleChecker
 
-
-
 permission_router = APIRouter()
 permission_service = PermissionService()
 
 
-
-
-
-@permission_router.post("/add", 
-                        response_model=PermissionCreationResponseModel, 
-                        status_code=201)
-                        #  dependencies=[Depends(RoleChecker(allowed_permissions=["create_permissions"]))])
+@permission_router.post("/add",
+                        response_model=PermissionCreationResponseModel,
+                        status_code=201,
+                        dependencies=[Depends(RoleChecker(allowed_permissions=["add_permissions"]))]
+                        )
 async def create_permission(
-    permission_data: PermissionCreateModel, session: AsyncSession = Depends(get_session)
+        permission_data: PermissionCreateModel, session: AsyncSession = Depends(get_session)
 ):
     """
     Create a new permission and return it with all associated data.
@@ -73,19 +69,12 @@ async def create_permission(
     )
 
 
-
-
-
-
-
-
-
 @permission_router.put("/update/{permission_id}", response_model=PermissionCreationResponseModel,
-                        dependencies=[Depends(RoleChecker(allowed_permissions=["update_permissions"]))])
+                       dependencies=[Depends(RoleChecker(allowed_permissions=["update_permissions"]))])
 async def update_permission(
-    permission_id: int,
-    permission_data: PermissionUpdateModel,
-    session: AsyncSession = Depends(get_session),
+        permission_id: int,
+        permission_data: PermissionUpdateModel,
+        session: AsyncSession = Depends(get_session),
 ):
     """
     Update an existing permission by its ID and return it with all associated relationships.
@@ -144,17 +133,8 @@ async def update_permission(
     )
 
 
-
-
-
-
-
-
-
-
-
 @permission_router.delete("/delete/{permission_id}", status_code=status.HTTP_200_OK,
-                           dependencies=[Depends(RoleChecker(allowed_permissions=["delete_permissions"]))])
+                          dependencies=[Depends(RoleChecker(allowed_permissions=["delete_permissions"]))])
 async def delete_permission(permission_id: int, session: AsyncSession = Depends(get_session)):
     """
     Delete a permission by its ID.
@@ -171,22 +151,13 @@ async def delete_permission(permission_id: int, session: AsyncSession = Depends(
     return {"message": f"Permission with ID {permission_id} has been deleted."}
 
 
-
-
-
-
-
-
-
-
-
 @permission_router.get("", response_model=PaginatedPermissionsResponse,
-                        dependencies=[Depends(RoleChecker(allowed_permissions=["permissions"]))])
+                       dependencies=[Depends(RoleChecker(allowed_permissions=["permissions"]))])
 async def get_permissions(
-    query: Optional[str] = Query(None, description="Search query to filter permissions by name"),
-    limit: int = Query(10, description="Number of permissions to return. Use -1 for no limit."),
-    offset: int = Query(0, description="Number of permissions to skip."),
-    session: AsyncSession = Depends(get_session),
+        query: Optional[str] = Query(None, description="Search query to filter permissions by name"),
+        limit: int = Query(10, description="Number of permissions to return. Use -1 for no limit."),
+        offset: int = Query(0, description="Number of permissions to skip."),
+        session: AsyncSession = Depends(get_session),
 ):
     """
     Retrieve all permissions with optional filtering and pagination.
@@ -210,16 +181,8 @@ async def get_permissions(
     }
 
 
-
-
-
-
-
-
-
-
 @permission_router.get("/{permission_id}", response_model=PermissionModel,
-                        dependencies=[Depends(RoleChecker(allowed_permissions=["permissions"]))])
+                       dependencies=[Depends(RoleChecker(allowed_permissions=["permissions"]))])
 async def get_permission_by_id(permission_id: int, session: AsyncSession = Depends(get_session)):
     """
     Retrieve a permission by its ID.

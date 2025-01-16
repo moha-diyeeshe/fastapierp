@@ -13,10 +13,10 @@ from api.core.auth.service import UserService
 from .utils import decode_token
 from api.utility.errors import (
     InvalidToken,
+    AccountNotVerified,
     RefreshTokenRequired,
     AccessTokenRequired,
     InsufficientPermission,
-    AccountNotVerified,
 )
 
 user_service = UserService()
@@ -112,5 +112,4 @@ class RoleChecker:
             return True  # Permission is allowed, grant access directly
 
         # If neither roles nor permissions allow access, deny
-        logging.error(f"you have not insuficient ------")
         raise InsufficientPermission()
