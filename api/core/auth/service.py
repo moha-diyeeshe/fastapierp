@@ -2,7 +2,7 @@ from typing import List, Optional, Tuple
 from api.core.permissions.models import Permission, RolePermissionLink
 from api.core.roles.models import Role, UserRoleLink
 from api.utility.errors import BecoException
-from sqlmodel import select, or_, and_
+from sqlmodel import select, or_, and_,func
 from sqlmodel.ext.asyncio.session import AsyncSession
 from api.core.auth.models import User
 from api.utility.totp import TOTPService

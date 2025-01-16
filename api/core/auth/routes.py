@@ -397,20 +397,6 @@ async def get_all_users_with_hierarchy(
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 @auth_router.get("/users/{user_id}", response_model=UserModel, dependencies=[
     Depends(RoleChecker(allowed_permissions=["users"]))])
 async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
@@ -419,7 +405,11 @@ async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
     """
     user = await user_service.get_user_with_hierarchy(session, user_id)
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise BecoException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                message="User not found",
+                error_code="user_not_found"
+            )
     return user
 
 
@@ -440,7 +430,11 @@ async def assign_roles_to_user(
     # Validate user existence
     user = await user_service.get_user_by_id(session, user_id)
     if not user:
-        raise UserNotFound
+         raise BecoException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                message="User not found",
+                error_code="user_not_found"
+            )
 
     # Fetch existing roles using service
     existing_roles = await user_service.get_existing_user_roles(session, user_id)
@@ -450,9 +444,10 @@ async def assign_roles_to_user(
     for role_id in assign_data.role_ids:
         role = await role_service.get_role_by_id(session, role_id)
         if not role:
-            raise HTTPException(
+             raise BecoException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Role with ID {role_id} not found.",
+                message="Role not found",
+                error_code="Role_not_found"
             )
         roles.append(role)
 
@@ -498,10 +493,11 @@ async def get_user_roles_difference(
     # Validate user existence
     user = await user_service.get_user_by_id(session, user_id)
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found.",
-        )
+         raise BecoException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                message="User not found",
+                error_code="user_not_found"
+            )
 
     # Get all roles
     all_roles = await role_service.get_all_roles(session)
