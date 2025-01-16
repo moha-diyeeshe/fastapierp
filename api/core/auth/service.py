@@ -1,8 +1,8 @@
 from typing import List, Optional, Tuple
 from api.core.permissions.models import Permission, RolePermissionLink
 from api.core.roles.models import Role, UserRoleLink
-from api.utility.errors import UserAlreadyExists, UserNotFound
-from sqlmodel import select, or_, and_,func
+from api.utility.errors import BecoException
+from sqlmodel import select, or_, and_
 from sqlmodel.ext.asyncio.session import AsyncSession
 from api.core.auth.models import User
 from api.utility.totp import TOTPService
@@ -312,8 +312,8 @@ class UserService:
         """
         # Fetch all roles in the system
         all_roles_query = select(Role)
-        all_roles_result = await session.execute(all_roles_query)
-        all_roles = all_roles_result.scalars().all()
+        all_roles_result = await session.exec(all_roles_query)
+        all_roles = all_roles_result.all()
 
         # Fetch roles assigned to the user using get_existing_user_roles
         existing_roles = await self.get_existing_user_roles(session, user_id)

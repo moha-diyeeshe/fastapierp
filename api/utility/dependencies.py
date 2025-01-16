@@ -1,23 +1,14 @@
-from typing import Any, List, Optional
 import logging
-from fastapi import Depends, Request, status
-from fastapi.exceptions import HTTPException
+from fastapi import Depends, Request
 from fastapi.security import HTTPBearer
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from api.db.main import get_session
 from api.core.auth.models import User as Users
-from api.db.redis import token_in_blocklist
-
 from api.core.auth.service import UserService
+from api.db.main import get_session
+from api.db.redis import token_in_blocklist
+from api.utility.errors import BecoException
 from .utils import decode_token
-from api.utility.errors import (
-    InvalidToken,
-    AccountNotVerified,
-    RefreshTokenRequired,
-    AccessTokenRequired,
-    InsufficientPermission,
-)
 
 user_service = UserService()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -35,11 +26,17 @@ class TokenBearer(HTTPBearer):
         token_data = decode_token(token)
 
         if not self.token_valid(token):
-            raise InvalidToken()
-
+            raise BecoException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                message="OTP Verification Or OTP Expiration Failed",
+                error_code="OTP_verification_or_OTP_expiration_failed"
+            )
         if await token_in_blocklist(token_data["jti"]):
-            raise InvalidToken()
-
+            raise BecoException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                message="OTP Verification Or OTP Expiration Failed",
+                error_code="OTP_verification_or_OTP_expiration_failed"
+            )
         self.verify_token_data(token_data)
 
         return token_data
@@ -56,13 +53,21 @@ class TokenBearer(HTTPBearer):
 class AccessTokenBearer(TokenBearer):
     def verify_token_data(self, token_data: dict) -> None:
         if token_data and token_data["refresh"]:
-            raise AccessTokenRequired()
+            raise BecoException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                message="Please provide a valid access token",
+                error_code="Please get an access token",
+            )
 
 
 class RefreshTokenBearer(TokenBearer):
     def verify_token_data(self, token_data: dict) -> None:
         if token_data and not token_data["refresh"]:
-            raise RefreshTokenRequired()
+            raise BecoException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                message="Please provide a valid refresh token",
+                error_code="refresh_token_required",
+            )
 
 
 async def get_current_user(
@@ -76,7 +81,9 @@ async def get_current_user(
     return user
 
 
-
+from typing import List, Optional
+from fastapi import Depends, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class RoleChecker:
@@ -87,11 +94,18 @@ class RoleChecker:
                        session: AsyncSession = Depends(get_session)):
         # Check if the user is verified
         if not current_user.is_verified:
-            raise AccountNotVerified()
-
+            raise BecoException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                message="Account Not verified",
+                error_code="account_not_verified"
+            )
         # Check if the user has the required permissions
         if await user_service.user_has_permission(session, current_user.id, self.allowed_permissions):
             return True  # Permission is allowed, grant access directly
 
-        # If the permissions check fails, deny access
-        raise InsufficientPermission()
+        # If neither roles nor permissions allow access, deny
+        raise BecoException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            message="You do not have enough permissions to perform this action",
+            error_code="insufficient_permissions"
+        )

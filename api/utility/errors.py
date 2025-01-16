@@ -1,296 +1,41 @@
-from typing import Any, Callable
+from fastapi import FastAPI, status
 from fastapi.requests import Request
 from fastapi.responses import JSONResponse
-from fastapi import FastAPI, status
 from sqlalchemy.exc import SQLAlchemyError
 
 
 class BecoException(Exception):
-    """This is the base class for all bookly errors"""
-    pass
+    """Base class for all custom exceptions."""
+
+    def __init__(self, message: str, error_code: str, status_code: int):
+        self.detail = {"message": message, "error_code": error_code}
+        self.status_code = status_code
 
 
-class InvalidToken(BecoException):
-    """User has provided an invalid or expired token"""
-
-    pass
-
-
-class RevokedToken(BecoException):
-    """User has provided a token that has been revoked"""
-
-    pass
-
-
-class AccessTokenRequired(BecoException):
-    """User has provided a refresh token when an access token is needed"""
-
-    pass
-
-
-class RefreshTokenRequired(BecoException):
-    """User has provided an access token when a refresh token is needed"""
-
-    pass
-
-
-class UserAlreadyExists(BecoException):
-    """User has provided an email for a user who exists during sign up."""
-
-    pass
-
-
-class PhoneAlreadyExists(BecoException):
-    """User has provided an email for a user who exists during sign up."""
-
-    pass
-
-
-class EmailAlreadyExists(BecoException):
-    """User has provided an email for a user who exists during sign up."""
-
-    pass
-
-
-class InvalidCredentials(BecoException):
-    """User has provided wrong email or password during log in."""
-
-    pass
-
-
-class InvalidTokenCredentials(BecoException):
-    """User has provided wrong email or password during log in."""
-
-    pass
-
-
-class InsufficientPermission(BecoException):
-    """User does not have the neccessary permissions to perform an action."""
-
-    pass
-
-
-class BookNotFound(BecoException):
-    """Book Not found"""
-
-    pass
-
-
-class TagNotFound(BecoException):
-    """Tag Not found"""
-
-    pass
-
-
-class TagAlreadyExists(BecoException):
-    """Tag already exists"""
-
-    pass
-
-
-class UserNotFound(BecoException):
-    """User Not found"""
-
-    pass
-
-
-class AccountNotVerified(BecoException):
-    """Account not yet verified"""
-    pass
-
-
-def create_exception_handler(status_code: int, initial_detail: Any) -> Callable[[Request, Exception], JSONResponse]:
-    def exception_handler(request: Request, exc: Exception) -> JSONResponse:
-        detail = initial_detail if isinstance(exc, BecoException) else {"error": "Unexpected error occurred"}
-        return JSONResponse(content=detail, status_code=status_code)
+def create_exception_handler():
+    async def exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        if isinstance(exc, BecoException):
+            return JSONResponse(content=exc.detail, status_code=exc.status_code)
+        return JSONResponse(
+            content={"message": "An unexpected error occurred",
+                     "error_code": "unexpected_error"}, status_code=500)
 
     return exception_handler
 
 
 def register_all_errors(app: FastAPI):
-    app.add_exception_handler(
-        UserAlreadyExists,
-        create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
-            initial_detail={
-                "message": "UserName already exists",
-                "error_code": "user_exists",
-            },
-        ),
-    )
+    app.add_exception_handler(BecoException, create_exception_handler())
 
-    app.add_exception_handler(
-        PhoneAlreadyExists,
-        create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
-            initial_detail={
-                "message": "Phone already exists",
-                "error_code": "phone_exists",
-            },
-        ),
-    )
-
-    app.add_exception_handler(
-        EmailAlreadyExists,
-        create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
-            initial_detail={
-                "message": "Email already exists",
-                "error_code": "Email_exists",
-            },
-        ),
-    )
-    app.add_exception_handler(
-        UserNotFound,
-        create_exception_handler(
-            status_code=status.HTTP_404_NOT_FOUND,
-            initial_detail={
-                "message": "User not found",
-                "error_code": "user_not_found",
-            },
-        ),
-    )
-    app.add_exception_handler(
-        BookNotFound,
-        create_exception_handler(
-            status_code=status.HTTP_404_NOT_FOUND,
-            initial_detail={
-                "message": "Book not found",
-                "error_code": "book_not_found",
-            },
-        ),
-    )
-    app.add_exception_handler(
-        InvalidCredentials,
-        create_exception_handler(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            initial_detail={
-                "message": "Invalid Email Or Password",
-                "error_code": "invalid_email_or_password",
-            },
-        ),
-    )
-    app.add_exception_handler(
-        InvalidTokenCredentials,
-        create_exception_handler(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            initial_detail={
-                "message": "OTP Verification Or OTP Expiration Failed",
-                "error_code": "OTP_verification_or_OTP_expiration_failed",
-            },
-        ),
-    )
-    app.add_exception_handler(
-        InvalidToken,
-        create_exception_handler(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            initial_detail={
-                "message": "Token is invalid Or expired",
-                "resolution": "Please get new token",
-                "error_code": "invalid_token",
-            },
-        ),
-    )
-    app.add_exception_handler(
-        RevokedToken,
-        create_exception_handler(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            initial_detail={
-                "message": "Token is invalid or has been revoked",
-                "resolution": "Please get new token",
-                "error_code": "token_revoked",
-            },
-        ),
-    )
-    app.add_exception_handler(
-        AccessTokenRequired,
-        create_exception_handler(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            initial_detail={
-                "message": "Please provide a valid access token",
-                "resolution": "Please get an access token",
-                "error_code": "access_token_required",
-            },
-        ),
-    )
-    app.add_exception_handler(
-        RefreshTokenRequired,
-        create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
-            initial_detail={
-                "message": "Please provide a valid refresh token",
-                "resolution": "Please get an refresh token",
-                "error_code": "refresh_token_required",
-            },
-        ),
-    )
-    app.add_exception_handler(
-        InsufficientPermission,
-        create_exception_handler(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            initial_detail={
-                "message": "You do not have enough permissions to perform this action",
-                "error_code": "insufficient_permissions",
-            },
-        ),
-    )
-    app.add_exception_handler(
-        AccountNotVerified,
-        create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
-            initial_detail={
-               "message": "Account Not verified",
-               "error_code": "account_not_verified"
-            },
-        ),
-    )
-    app.add_exception_handler(
-        TagNotFound,
-        create_exception_handler(
-            status_code=status.HTTP_404_NOT_FOUND,
-            initial_detail={"message": "Tag Not Found", "error_code": "tag_not_found"},
-        ),
-    )
-
-    app.add_exception_handler(
-        TagAlreadyExists,
-        create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
-            initial_detail={
-                "message": "Tag Already exists",
-                "error_code": "tag_exists",
-            },
-        ),
-    )
-
-    app.add_exception_handler(
-        BookNotFound,
-        create_exception_handler(
-            status_code=status.HTTP_404_NOT_FOUND,
-            initial_detail={
-                "message": "Book Not Found",
-                "error_code": "book_not_found",
-            },
-        ),
-    )
-
-    @app.exception_handler(500)
-    async def internal_server_error(request, exc):
+    @app.exception_handler(SQLAlchemyError)
+    async def database_error_handler(request: Request, exc: SQLAlchemyError):
         return JSONResponse(
-            content={
-                "message": "Oops! Something went wrong",
-                "error_code": "server_error",
-            },
+            content={"message": "Database error occurred", "error_code": "database_error"},
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
-    @app.exception_handler(SQLAlchemyError)
-    async def database__error(request, exc):
-        print(str(exc))
+    @app.exception_handler(Exception)
+    async def global_error_handler(request: Request, exc: Exception):
         return JSONResponse(
-            content={
-                "message": "Oops! Something went wrong",
-                "error_code": "server_error",
-            },
+            content={"message": "Internal server error", "error_code": "server_error"},
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
