@@ -11,6 +11,7 @@ from .schemas import (
     RoleCreateModel,
     RoleCreationResponseModel,
     RoleModel,
+    RolePermissionsDifferenceResponseModel,
     RoleUpdateModel,
 )
 from .service import RoleService
@@ -167,44 +168,101 @@ async def delete_role(role_id: int, session: AsyncSession = Depends(get_session)
     return {"message": f"Role with ID {role_id} has been deleted."}
 
 
-@role_router.post("/assign-permissions", response_model=AssignPermissionsResponseModel,
-                  dependencies=[Depends(RoleChecker(allowed_permissions=["assign_permission_to_role"]))])
+
+
+
+
+
+
+
+
+
+@role_router.post(
+    "/roles/{role_id}/assign-permissions",
+    response_model=AssignPermissionsResponseModel,
+    dependencies=[Depends(RoleChecker(allowed_permissions=["assign_permission_to_role"]))],
+)
 async def assign_permissions_to_role(
-        assign_data: AssignPermissionsSchema,
-        session: AsyncSession = Depends(get_session),
+    role_id: int,  # Path parameter
+    assign_data: AssignPermissionsSchema,  # Request body
+    session: AsyncSession = Depends(get_session),
+    role_service: RoleService = Depends(),
+    permission_service: PermissionService = Depends(),
 ):
     """
     Assign permissions to a role after removing all existing permissions.
     Return details about the new and previous permissions.
     """
     # Validate role existence
-    role = await role_service.get_role_by_id(session, assign_data.role_id)
+    role = await role_service.get_role_by_id(session, role_id)
     if not role:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Role with ID {assign_data.role_id} not found."
+            detail=f"Role with ID {role_id} not found.",
         )
 
-    # Fetch existing permissions using service
-    existing_permissions = await role_service.get_existing_permissions(session, assign_data.role_id)
+    # Fetch existing permissions
+    existing_permissions = await role_service.get_existing_permissions(session, role_id)
 
-    # Fetch and validate new permissions
+    # Validate new permissions
     permissions = []
     for permission_id in assign_data.permission_ids:
         permission = await permission_service.get_permission_by_id_query(session, permission_id)
         if not permission:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Permission with ID {permission_id} not found."
+                detail=f"Permission with ID {permission_id} not found.",
             )
         permissions.append(permission)
-    # Remove all existing permissions for the role
-    await role_service.delete_existing_permissions(session, assign_data.role_id)
-    # Assign new permissions
-    await role_service.add_permissions_to_role(session, assign_data.role_id, assign_data.permission_ids)
 
-    return {
-        "message": "Permissions assigned successfully.",
-        "new_permissions": [perm.name for perm in permissions],
-        "existing_permissions": [perm.name for perm in existing_permissions],
-    }
+    # Remove all existing permissions for the role
+    await role_service.delete_existing_permissions(session, role_id)
+
+    # Assign new permissions
+    await role_service.add_permissions_to_role(session, role_id, assign_data.permission_ids)
+
+    return AssignPermissionsResponseModel(
+        message="Permissions assigned successfully.",
+        new_permissions=[perm.name for perm in permissions],
+    )
+
+
+
+@role_router.get(
+    "/roles/{role_id}/permissions-difference",
+    response_model=RolePermissionsDifferenceResponseModel,
+    dependencies=[Depends(RoleChecker(allowed_permissions=["assign_permission_to_role"]))],
+)
+async def get_role_permissions_difference(
+    role_id: int,
+    session: AsyncSession = Depends(get_session),
+    role_service: RoleService = Depends(),
+):
+    """
+    Retrieve the permissions a role currently has and the permissions it does not have.
+
+    Args:
+        role_id (int): ID of the role to fetch permissions for.
+
+    Returns:
+        RolePermissionsDifferenceResponseModel: Details of assigned and unassigned permissions.
+    """
+    # Validate role existence
+    role = await role_service.get_role_by_id(session, role_id)
+    if not role:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Role with ID {role_id} not found.",
+        )
+
+    # Get permissions difference using the service function
+    assigned_permissions, all_permissions = await role_service.get_role_permissions_difference(session, role_id)
+
+    # Calculate unassigned permissions
+    assigned_permission_ids = {perm.id for perm in assigned_permissions}
+    unassigned_permissions = [perm for perm in all_permissions if perm.id not in assigned_permission_ids]
+
+    return RolePermissionsDifferenceResponseModel(
+        assigned_permissions=[perm for perm in assigned_permissions],
+        unassigned_permissions=[perm for perm in unassigned_permissions],
+    )

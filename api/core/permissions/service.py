@@ -50,6 +50,14 @@ class PermissionService:
         result = await session.exec(query)
         return result.first() is not None
 
+
+
+
+
+
+
+
+
     async def update_permission_query(self, session: AsyncSession, permission: Permission, update_data: dict) -> Permission:
         """
         Query to update a permission object.

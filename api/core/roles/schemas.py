@@ -1,17 +1,13 @@
-from typing import List, Optional
+from typing import List, Optional, Tuple
 from api.core.permissions.schemas import PermissionModel
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 
 
 class RoleCreateModel(BaseModel):
-    name: str = Field(..., max_length=50, example="Admin")
+    name: str = Field(...,min_length=1, max_length=50, example="Admin")
     description: Optional[str] = Field(None, max_length=255, example="Administrator role with full access")
 
-    @field_validator("name")
-    def validate_name(cls, value):
-        if len(value.strip()) == 0:
-            raise ValueError("Role name cannot be empty or whitespace.")
-        return value
+   
 
     model_config = {
         "from_attributes": True,
@@ -66,13 +62,11 @@ class RoleCreationResponseModel(BaseModel):
 
 
 class AssignRolesSchema(BaseModel):
-    user_id: int
     role_ids: List[int]
 
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "user_id": 1,
                 "role_ids": [1, 2, 3]  # List of role IDs to assign to the user
             }
         }
@@ -80,7 +74,6 @@ class AssignRolesSchema(BaseModel):
 
 
 class AssignPermissionsSchema(BaseModel):
-    role_id: int
     permission_ids: List[int]
 
 
@@ -97,4 +90,39 @@ class AssignPermissionsResponseModel(BaseModel):
                 "existing_permissions": ["Delete Records"],
             }
         }
+    )
+
+
+
+class Roledifferencemodel(BaseModel):
+
+    id: int
+    name: str
+    description:str
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "id": 1,
+                "name": "Admin",
+                "description": "role admin has the access to manage"
+            }
+        }
+    )
+    
+
+
+class RolePermissionsDifferenceResponseModel(BaseModel):
+    assigned_permissions: List[Roledifferencemodel]
+    unassigned_permissions: List[Roledifferencemodel]
+
+    model_config = ConfigDict(
+        json_schema_extra = {
+            "example": {
+                "assigned_permissions": ["Read Articles", "Edit Articles"],
+                "unassigned_permissions": ["Delete Articles", "Publish Articles"]
+            }
+        }
+    
     )

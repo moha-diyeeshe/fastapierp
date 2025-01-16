@@ -61,6 +61,7 @@ class UserCreateModel(BaseModel):
 
 
 class UserModel(BaseModel):
+    id:int
     active: bool = Field(default=True, alias='is_active')
     username: Optional[str] = None
     phone: Optional[str] = None
@@ -113,6 +114,25 @@ class PasswordResetConfirmModel(BaseModel):
     confirm_new_password: str
 
 
+
+
+class RoleIdNameModel(BaseModel):
+    id: int
+    name: str
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "id": 1,
+                "name": "Admin"
+            }
+        }
+    )
+
+
+
+
 class AssignRolesResponseModel(BaseModel):
     message: str
     new_roles: List[str] = []  # Default to an empty list
@@ -124,3 +144,47 @@ class AssignRolesResponseModel(BaseModel):
                 "existing_roles": ["Viewer"]
             }
         })
+
+
+class RolesDifferenceResponseModel(BaseModel):
+    existing_roles: List[RoleIdNameModel]
+    not_assigned_roles: List[RoleIdNameModel]
+
+
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "not_assigned_roles": ["Admin", "Editor"],
+                "existing_roles": ["Viewer"]
+            }
+        })
+
+
+
+
+
+
+
+
+class PaginatedUsersResponse(BaseModel):
+    users: List[UserModel]
+    total: int
+    limit: int
+    offset: int
+    query: Optional[str] = None
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "users": [
+                    {"id": 1, "email": "john@example.com", "phone": "1234567890", "roles": ["Admin"]},
+                    {"id": 2, "email": "jane@example.com", "phone": "0987654321", "roles": ["Editor"]},
+                ],
+                "total": 50,
+                "limit": 10,
+                "offset": 0,
+                "query": "john",
+            }
+        }
+    )

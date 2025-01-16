@@ -1,7 +1,7 @@
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlalchemy.sql import delete
-from typing import List, Optional
+from typing import List, Optional, Tuple
 from api.core.permissions.models import Permission, RolePermissionLink
 from .models import Role
 from sqlalchemy.orm import selectinload
@@ -143,3 +143,40 @@ class RoleService:
         for permission_id in permission_ids:
             session.add(RolePermissionLink(role_id=role_id, permission_id=permission_id))
         await session.commit()
+
+
+
+
+
+
+    async def get_role_permissions_difference(
+    self, session: AsyncSession, role_id: int
+) -> Tuple[List[Permission], List[Permission]]:
+        """
+        Fetch the permissions a role currently has and those it does not.
+
+        Args:
+            session (AsyncSession): Database session.
+            role_id (int): ID of the role to fetch permissions for.
+
+        Returns:
+            Tuple[List[Permission], List[Permission]]: Two lists:
+                                                    - Assigned permissions
+                                                    - All permissions (to calculate unassigned permissions externally)
+        """
+        # Fetch all active permissions
+        all_permissions_query = select(Permission).where(Permission.disable == False)
+        all_permissions_result = await session.exec(all_permissions_query)
+        all_permissions = all_permissions_result.all()
+
+        # Fetch permissions assigned to the role
+        assigned_permissions_query = (
+            select(Permission)
+            .join(RolePermissionLink, RolePermissionLink.permission_id == Permission.id)
+            .where(RolePermissionLink.role_id == role_id, Permission.disable == False)
+        )
+        assigned_permissions_result = await session.exec(assigned_permissions_query)
+        assigned_permissions = assigned_permissions_result.all()
+
+        # Return both lists for external processing
+        return assigned_permissions, all_permissions

@@ -1,4 +1,4 @@
-from typing import Any, List
+from typing import Any, List, Optional
 import logging
 from fastapi import Depends, Request, status
 from fastapi.exceptions import HTTPException
@@ -76,22 +76,7 @@ async def get_current_user(
     return user
 
 
-# class RoleChecker:
-#     def __init__(self, allowed_roles: List[str]) -> None:
-#         self.allowed_roles = allowed_roles
 
-#     def __call__(self, current_user: Users = Depends(get_current_user)) -> Any:
-#         if not current_user.is_verified:
-#             raise AccountNotVerified()
-#         if current_user.role in self.allowed_roles:
-#             return True
-
-#         raise InsufficientPermission()
-
-
-from typing import List, Optional
-from fastapi import Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class RoleChecker:
@@ -104,12 +89,9 @@ class RoleChecker:
         if not current_user.is_verified:
             raise AccountNotVerified()
 
-        # Fetch the user's roles and permissions with hierarchy
-        user_with_hierarchy = await user_service.get_user_with_hierarchy(session, current_user.id)
-        user_roles = [permission.name for role in user_with_hierarchy.roles for permission in role.permissions]
-        # Tier 1: Role-permission-based check
-        if any(role in self.allowed_permissions for role in user_roles):
+        # Check if the user has the required permissions
+        if await user_service.user_has_permission(session, current_user.id, self.allowed_permissions):
             return True  # Permission is allowed, grant access directly
 
-        # If neither roles nor permissions allow access, deny
+        # If the permissions check fails, deny access
         raise InsufficientPermission()
