@@ -288,8 +288,8 @@ class UserService:
                 Permission.name.in_(allowed_permissions)  # Check for any matching permissions
             )
         )
-        result = await session.exec(query)
-        return result.first() is not None  # Return True if a row exists, otherwise False
+        result = await session.scalar(query)
+        return result is not None  # Return True if a row exists, otherwise False
 
 
 

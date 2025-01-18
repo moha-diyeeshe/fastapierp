@@ -65,7 +65,7 @@ class HormuudSMS:
                 headers=headers,
                 json=payload,
                 timeout=15,
-                verify=False,  # Optional: Only disable verification in non-production
+                verify=True,  # Optional: Only disable verification in non-production
             )
             response.raise_for_status()
             return response.json()
