@@ -1,6 +1,7 @@
 asyncpg
 bcrypt==3.2.0
 fastapi
+uvicorn[standard]
 greenlet
 passlib
 pydantic
