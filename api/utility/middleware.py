@@ -13,7 +13,7 @@ def register_middleware(app: FastAPI):
     @app.middleware("http")
     async def custom_logging(request: Request, call_next):
         start_time = time.time()
-
+        # print([(key, value) for key, value in request.headers.items()])
         response = await call_next(request)
         processing_time = time.time() - start_time
 
