@@ -3,6 +3,7 @@ from sqlmodel import SQLModel, Field, Relationship
 from typing import Optional, List
 
 
+
 class Role(SQLModel, table=True):
     __tablename__ = 'role'
 
@@ -16,6 +17,10 @@ class Role(SQLModel, table=True):
 
     # Roles → Permissions (Many-to-Many via RolePermissionLink)
     role_links: List["RolePermissionLink"] = Relationship(back_populates="role")
+
+    transitions: List["WorkflowTransitionRole"] = Relationship(back_populates="role")
+
+
 
     disable: bool = Field(default=False, index=True)  # Soft delete field
 

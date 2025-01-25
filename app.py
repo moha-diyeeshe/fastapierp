@@ -11,6 +11,7 @@ from api.core.menu.routes import menus_router
 from api.core.roles.routes import role_router
 from api.core.permissions.routes import permission_router
 from api.core.user_logs.routes import user_logs_router
+# from api.core.workflows.routes import workflow_router
 
 
 # from book.routers import book_router
@@ -40,11 +41,17 @@ register_all_errors(app)
 
 register_middleware(app)
 
+
+
+
+
+
 app.include_router(auth_router, prefix=f"{version_prefix}/auth", tags=["auth"])
 app.include_router(menus_router, prefix=f"{version_prefix}", tags=["Menus"])
 app.include_router(user_logs_router, prefix=f"{version_prefix}", tags=["UserLogs"])
 app.include_router(role_router, prefix=f"{version_prefix}/roles", tags=["Roles"])
 app.include_router(permission_router, prefix=f"{version_prefix}/permission", tags=["Permissions"])
 app.include_router(websocket_route, prefix=f"{version_prefix}/ws", tags=["WebSocket"])
+# app.include_router(workflow_router, prefix=f"{version_prefix}/workflows", tags=["Workflows"])
 # app.include_router(review_router, prefix=f"{version_prefix}/reviews", tags=["reviews"])
 # app.include_router(tags_router, prefix=f"{version_prefix}/tags", tags=["tags"])

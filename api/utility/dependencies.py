@@ -77,6 +77,7 @@ async def get_current_user(
     user_phone = token_details["user"]["phone"]
 
     user = await user_service.get_user_by_phone(phone=user_phone, session=session)
+    print(f"the suer is {user.username}")
 
     return user
 

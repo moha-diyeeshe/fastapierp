@@ -323,3 +323,14 @@ class UserService:
         not_assigned_roles = [role for role in all_roles if role.id not in existing_role_ids]
 
         return existing_roles, not_assigned_roles
+    
+
+
+    async def check_user_role(user: User, allowed_roles: List[str]) -> bool:
+        """
+        Check if any of user's roles match the allowed roles.
+        Assumes `user.roles` is a list of Role objects with an attribute `name`.
+        """
+        user_roles = {role.name for role in user.roles}
+        return any(role in user_roles for role in allowed_roles)
+

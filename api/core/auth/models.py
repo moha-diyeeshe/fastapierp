@@ -3,6 +3,15 @@ from sqlmodel import SQLModel, Field, Relationship
 from typing import Optional, List
 from datetime import datetime
 
+
+
+
+
+
+
+
+
+
 # class UserBranch(SQLModel, table=True):
 #     __tablename__ = "user_branch"
 #     user_id: int = Field(foreign_key="user.id", primary_key=True)
@@ -57,3 +66,8 @@ class User(SQLModel, table=True):
 #     id: int = Field(default=None, primary_key=True)
 #     dept_approved_users: List["User"] = Relationship(back_populates="dept_approve_role")
 #     division_approved_users: List["User"] = Relationship(back_populates="division_approve_role")
+
+
+
+
+
