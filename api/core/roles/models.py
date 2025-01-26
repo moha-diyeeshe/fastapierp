@@ -18,7 +18,10 @@ class Role(SQLModel, table=True):
     # Roles → Permissions (Many-to-Many via RolePermissionLink)
     role_links: List["RolePermissionLink"] = Relationship(back_populates="role")
 
-    transitions: List["WorkflowTransitionRole"] = Relationship(back_populates="role")
+    transitions: List["WorkflowTransition"] = Relationship(
+        back_populates="allowed_role",  # Use this if you want to query transitions linked to a role
+    )
+    permitted_roles: List["WorkflowActionPermittedRole"] = Relationship(back_populates="role")
 
 
 

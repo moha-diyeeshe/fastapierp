@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
 
 # Document Type Schema
@@ -10,7 +10,8 @@ class DocumentTypeBase(BaseModel):
 class DocumentTypeRead(BaseModel):
     data: DocumentTypeBase
 
-# Workflow State Schema
+
+# Workflow State Schema (Display purpose only)
 class WorkflowStateBase(BaseModel):
     state: str
     icon: Optional[str] = None
@@ -28,70 +29,75 @@ class WorkflowStateBase(BaseModel):
 class WorkflowStateRead(BaseModel):
     data: WorkflowStateBase
 
-# Workflow Action Schema
-class WorkflowActionBase(BaseModel):
-    status: str
-    reference_name: str
-    document_type_id: int
+
+# Document State Schema
+class WorkflowDocumentStateBase(BaseModel):
+    doc_status: str  # Represents document's current status
+    update_field: str  # Field to update
+    update_value: str  # The value to set
+    only_allow_edit_for: Optional[int] = None  # Role ID allowed to edit
+    message: Optional[str] = None  # Step message
+    is_optional_state: bool = False  # Indicates if optional
+    workflow_state_name: str  # User input state name to be mapped
 
     class Config:
         json_schema_extra = {
             "example": {
-                "status": "Pending",
-                "reference_name": "Approve Order",
-                "document_type_id": 1
+                "doc_status": "Received",
+                "update_field": "review_status",
+                "update_value": "Pending",
+                "only_allow_edit_for": 3,
+                "message": "HR to review the application",
+                "is_optional_state": False,
+                "workflow_state_name": "In Review"
             }
         }
 
-class WorkflowActionRead(BaseModel):
-    data: WorkflowActionBase
+class WorkflowDocumentStateRead(WorkflowDocumentStateBase):
+     id: int  # Add any additional fields expected in the response
 
-# Workflow Transition Schema
+
+
+# Workflow Transition Schema (User inputs names, IDs used internally)
 class WorkflowTransitionBase(BaseModel):
-    current_state: str
-    next_state: str
+    current_state_name: str  # Input state name
+    next_state_name: str  # Input state name
     action: str
-    allowed_roles: List[str]
+    allowed_roles: List[str]  # List of role names instead of a single role ID
 
     class Config:
         json_schema_extra = {
             "example": {
-                "current_state": "Draft",
-                "next_state": "Approved",
-                "action": "Approve",
-                "allowed_roles": ["Purchase Manager"]
+                "current_state_name": "Received",
+                "next_state_name": "Under Review",
+                "action": "Start Review",
+                "allowed_roles": ["HR Manager"]  # Role names instead of IDs
             }
         }
+
 
 class WorkflowTransitionRead(BaseModel):
+    id: int  # Include the ID of the transition
     data: WorkflowTransitionBase
-
-# Workflow Document State Schema
-class WorkflowDocumentStateBase(BaseModel):
-    doc_status: str
-    update_field: str
-    update_value: str
-    only_allow_edit_for: Optional[int] = None
-    message: Optional[str] = None
-    next_action_email_template: Optional[str] = None
-    is_optional_state: bool = False
+    allowed_role_name: Optional[str]  # Name of the allowed role
 
     class Config:
         json_schema_extra = {
             "example": {
-                "doc_status": "Submitted",
-                "update_field": "approval_status",
-                "update_value": "Approved",
-                "only_allow_edit_for": 2,
-                "message": "Please review the document",
-                "is_optional_state": False
+                "id": 101,  # Transition ID
+                "data": {
+                    "current_state_name": "Received",
+                    "next_state_name": "Under Review",
+                    "action": "Start Review",
+                    "allowed_role_id": 3
+                },
+                "allowed_role_name": "HR Manager"  # Role name
             }
         }
 
-class WorkflowDocumentStateRead(BaseModel):
-    data: WorkflowDocumentStateBase
 
-# Workflow Schema
+
+# Workflow Base Schema
 class WorkflowBase(BaseModel):
     workflow_name: str
     document_type_id: int
@@ -99,10 +105,9 @@ class WorkflowBase(BaseModel):
     dont_override_status: bool = False
     send_email_alert: bool = False
     workflow_state_field: str
-    workflow_data: Optional[Dict[str, Any]] = None
     modified_by: Optional[str] = None
-    creation: Optional[datetime] = None
-    modified: Optional[datetime] = None
+    # created_date: Optional[datetime] = Field(default_factory=datetime.utcnow)
+    # modified_date: Optional[datetime] = Field(default_factory=datetime.utcnow)
     owner: Optional[str] = None
 
     class Config:
@@ -114,9 +119,6 @@ class WorkflowBase(BaseModel):
                 "dont_override_status": False,
                 "send_email_alert": False,
                 "workflow_state_field": "status",
-                "workflow_data": {
-                    "steps": ["Draft", "Approved", "Rejected"]
-                },
                 "modified_by": "Administrator",
                 "creation": "2023-01-01T00:00:00",
                 "modified": "2023-01-02T12:00:00",
@@ -124,82 +126,109 @@ class WorkflowBase(BaseModel):
             }
         }
 
-class WorkflowCreate(WorkflowBase):
-    states: List[WorkflowStateBase] = []
-    transitions: List[WorkflowTransitionBase] = []
-    document_states: List[WorkflowDocumentStateBase] = []
 
-class WorkflowRead(BaseModel):
-    data: WorkflowBase
-    states: List[WorkflowStateRead] = []
-    transitions: List[WorkflowTransitionRead] = []
-    document_states: List[WorkflowDocumentStateRead] = []
+class WorkflowCreate(WorkflowBase):
+    document_states: List[WorkflowDocumentStateBase]
+    transitions: List[WorkflowTransitionBase]
 
     class Config:
         json_schema_extra = {
             "example": {
-                "data": {
-                    "workflow_name": "Purchase Order Approval",
-                    "document_type_id": 1,
-                    "is_active": True,
-                    "dont_override_status": False,
-                    "send_email_alert": False,
-                    "workflow_state_field": "status",
-                    "workflow_data": {
-                        "steps": ["Draft", "Approved", "Rejected"]
-                    },
-                    "modified_by": "Administrator",
-                    "creation": "2023-01-01T00:00:00",
-                    "modified": "2023-01-02T12:00:00",
-                    "owner": "Administrator"
-                },
-                "states": [
+                "workflow_name": "Employee Onboarding",
+                "document_type_id": 2,
+                "is_active": True,
+                "dont_override_status": False,
+                "send_email_alert": True,
+                "workflow_state_field": "status",
+                "document_states": [
                     {
-                        "data": {
-                            "state": "Draft",
-                            "icon": "edit_icon",
-                            "style": "primary"
-                        }
+                        "doc_status": "Received",
+                        "update_field": "review_status",
+                        "update_value": "Pending",
+                        "only_allow_edit_for": 3,
+                        "message": "HR to review the application",
+                        "is_optional_state": False,
+                        "workflow_state_name": "Received"
+                    },
+                    {
+                        "doc_status": "Under Review",
+                        "update_field": "review_status",
+                        "update_value": "In Progress",
+                        "only_allow_edit_for": 3,
+                        "message": "Manager reviewing the application",
+                        "is_optional_state": False,
+                        "workflow_state_name": "Under Review"
+                    },
+                    {
+                        "doc_status": "Approved",
+                        "update_field": "review_status",
+                        "update_value": "Approved",
+                        "only_allow_edit_for": 3,
+                        "message": "Application approved",
+                        "is_optional_state": False,
+                        "workflow_state_name": "Approved"
                     }
                 ],
                 "transitions": [
                     {
-                        "data": {
-                            "current_state": "Draft",
-                            "next_state": "Approved",
-                            "action": "Approve",
-                            "allowed_roles": ["Purchase Manager"]
-                        }
-                    }
-                ],
-                "document_states": [
+                        "current_state_name": "Received",
+                        "next_state_name": "Under Review",
+                        "action": "Start Review",
+                        "allowed_roles": ["HR Manager"]
+                    },
                     {
-                        "data": {
-                            "doc_status": "Submitted",
-                            "update_field": "approval_status",
-                            "update_value": "Approved",
-                            "only_allow_edit_for": 2,
-                            "message": "Please review the document",
-                            "is_optional_state": False
-                        }
+                        "current_state_name": "Under Review",
+                        "next_state_name": "Approved",
+                        "action": "Approve",
+                        "allowed_roles": ["HR Manager"]
                     }
                 ]
             }
         }
 
-class WorkflowListResponse(BaseModel):
-    data: List[WorkflowBase]
+
+
+
+
+
+class WorkflowRead(BaseModel):
+    data: WorkflowBase
+    document_states: List[WorkflowDocumentStateRead]
+    transitions: List[WorkflowTransitionRead]
 
     class Config:
         json_schema_extra = {
             "example": {
-                "data": [
-                    {
-                        "workflow_name": "PO Workflow",
-                        "document_type_id": 1,
-                        "is_active": True,
-                        "doctype": "Workflow"
-                    }
+                "data": {
+                    "workflow_name": "Employee Onboarding",
+                    "document_type_id": 2,
+                    "is_active": True,
+                    "dont_override_status": False,
+                    "send_email_alert": False,
+                    "workflow_state_field": "status",
+                    "modified_by": "Administrator",
+                    "creation": "2023-01-01T00:00:00",
+                    "modified": "2023-01-02T12:00:00",
+                    "owner": "Administrator"
+                },
+                "document_states": [
+                    {"data": {
+                        "doc_status": "Received",
+                        "update_field": "review_status",
+                        "update_value": "Pending",
+                        "only_allow_edit_for": 3,
+                        "message": "HR to review the application",
+                        "is_optional_state": False,
+                        "workflow_state_name": "Received"
+                    }}
+                ],
+                "transitions": [
+                    {"data": {
+                        "current_state_name": "Received",
+                        "next_state_name": "Under Review",
+                        "action": "Start Review",
+                        "allowed_roles": ["HR Manager"]
+                    }}
                 ]
             }
         }

@@ -1,35 +1,40 @@
+from sqlalchemy import JSON, Column
 from sqlmodel import SQLModel, Field, Relationship
-from typing import Optional, List
-from datetime import datetime
+from typing import Any, Dict, Optional, List
 
 from api.db.main import Base
 
 
-# document type model
 class DocumentType(Base, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
     document_name: str = Field(sa_column_kwargs={"nullable": False, "unique": True})
     description: Optional[str] = Field(default=None)
 
     workflows: List["Workflow"] = Relationship(back_populates="document_type")
-    workflow_actions: List["WorkflowAction"] = Relationship(back_populates="document_type")
 
-# Workflow Model
+
 class Workflow(Base, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
     workflow_name: str = Field(sa_column_kwargs={"nullable": False})
-    document_type: str = Field(sa_column_kwargs={"nullable": False})
+    document_type_id: int = Field(foreign_key="documenttype.id", sa_column_kwargs={"nullable": False})
     is_active: bool = Field(default=True)
     dont_override_status: bool = Field(default=False)
     send_email_alert: bool = Field(default=False)
     workflow_state_field: str = Field(sa_column_kwargs={"nullable": False})
-    workflow_data: str = Field(sa_column_kwargs={"nullable": False, "index": True})  # JSON stored as string
+    # workflow_data: Optional[Dict[str, Any]] = Field(
+    #     sa_column=Column(JSON, nullable=True),
+    #     default_factory=dict  # Default to empty dictionary
+    # )
 
+    document_type: DocumentType = Relationship(back_populates="workflows")
     document_states: List["WorkflowDocumentState"] = Relationship(back_populates="workflow")
     transitions: List["WorkflowTransition"] = Relationship(back_populates="workflow")
 
-# Workflow Document State Model
+
 class WorkflowDocumentState(Base, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
     workflow_id: int = Field(foreign_key="workflow.id")
-    state_id: int = Field(foreign_key="workflowstate.id", nullable=False)  # Adjusted to reference the WorkflowState table
+    state_id: int = Field(foreign_key="workflowstate.id", nullable=False)
     doc_status: str = Field(sa_column_kwargs={"nullable": False})
     update_field: str = Field(sa_column_kwargs={"nullable": False})
     update_value: str = Field(sa_column_kwargs={"nullable": False})
@@ -37,43 +42,62 @@ class WorkflowDocumentState(Base, table=True):
     message: str = Field()
     next_action_email_template: Optional[str] = Field()
     is_optional_state: bool = Field(default=False)
-    workflow_builder_id: int = Field()
+    workflow_builder_id: int = Field(sa_column_kwargs={"nullable": True})
     dont_override_status: bool = Field(default=False)
 
     workflow: Workflow = Relationship(back_populates="document_states")
-    state: 'WorkflowState' = Relationship(back_populates="document_states")  # Establish relationship with WorkflowState
+    state: "WorkflowState" = Relationship(back_populates="document_states")
 
 
-# Workflow Transition Model
 class WorkflowTransition(Base, table=True):
-    workflow_id: int = Field(foreign_key="workflow.id")
-    state_id: int = Field(foreign_key="workflowstate.id", alias="state")  # Link to the current state
-    action_id: int = Field(foreign_key="workflowaction.id", alias="action")  # Link to the action taken
-    next_state_id: int = Field(foreign_key="workflowstate.id", alias="next_state")  # Link to the next state
-    allowed: bool = Field(default=True)
+    id: Optional[int] = Field(default=None, primary_key=True)
+    workflow_id: int = Field(foreign_key="workflow.id", nullable=False)
+    state_id: int = Field(foreign_key="workflowstate.id", nullable=False)
+    action_id: int = Field(foreign_key="workflowactionmaster.id", nullable=False)  # Corrected foreign key reference
+    next_state_id: int = Field(foreign_key="workflowstate.id", nullable=False)
     allow_self_approval: bool = Field(default=False)
-    condition: str = Field()
+    condition: Optional[str] = Field(default=None)
+
+    # New field to link to a single role
+    allowed_role_id: Optional[int] = Field(foreign_key="role.id", nullable=True)  # Nullable if no specific role is set
 
     # Relationships
     workflow: Workflow = Relationship(back_populates="transitions")
-    current_state: 'WorkflowState' = Relationship(back_populates="current_transitions", sa_relationship_kwargs={"foreign_keys": "[WorkflowTransition.state_id]"})
-    next_state: 'WorkflowState' = Relationship(back_populates="next_transitions", sa_relationship_kwargs={"foreign_keys": "[WorkflowTransition.next_state_id]"})
-    action: 'WorkflowAction' = Relationship(back_populates="transitions")
-
-
-# Workflow State Model
+    current_state: "WorkflowState" = Relationship(
+        back_populates="current_transitions",
+        sa_relationship_kwargs={"foreign_keys": "[WorkflowTransition.state_id]"}
+    )
+    next_state: "WorkflowState" = Relationship(
+        back_populates="next_transitions",
+        sa_relationship_kwargs={"foreign_keys": "[WorkflowTransition.next_state_id]"}
+    )
+    action_master: "WorkflowActionMaster" = Relationship(
+        back_populates="transitions",
+        sa_relationship_kwargs={"foreign_keys": "[WorkflowTransition.action_id]"}
+    )
+    allowed_role: "Role" = Relationship(
+        sa_relationship_kwargs={"foreign_keys": "[WorkflowTransition.allowed_role_id]"}
+    )
 class WorkflowState(Base, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
     state: str = Field(sa_column_kwargs={"nullable": False})
     icon: str = Field()
     style: str = Field()
-    document_states: List["WorkflowDocumentState"] = Relationship(back_populates="state")  # Reverse relationship
+
+    document_states: List["WorkflowDocumentState"] = Relationship(back_populates="state")
+    current_transitions: List["WorkflowTransition"] = Relationship(
+        back_populates="current_state", sa_relationship_kwargs={"foreign_keys": "[WorkflowTransition.state_id]"}
+    )
+    next_transitions: List["WorkflowTransition"] = Relationship(
+        back_populates="next_state", sa_relationship_kwargs={"foreign_keys": "[WorkflowTransition.next_state_id]"}
+    )
 
 
-# Workflow Action Model
 class WorkflowAction(Base, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
     status: str = Field(nullable=False)
     reference_name: str = Field(nullable=False)
-    reference_document_type: str = Field(nullable=False)  # Changed to string type
+    reference_document_type_id: int = Field(foreign_key="documenttype.id")
     user_id: int = Field(foreign_key="user.id")
     workflow_state_id: int = Field(foreign_key="workflowstate.id")
     completed_by_user_id: int = Field(foreign_key="user.id")
@@ -81,15 +105,31 @@ class WorkflowAction(Base, table=True):
 
     permitted_roles: List["WorkflowActionPermittedRole"] = Relationship(back_populates="workflow_action")
 
-# Workflow Action Master Model
-class WorkflowActionMaster(Base, table=True):
-    workflow_action_name: str = Field(sa_column_kwargs={"nullable": False})
+    @property
+    def permitted_role_names(self) -> List[str]:
+        return [role.role.name for role in self.permitted_roles]
 
-# Workflow Action Permitted Role Model
+
+
+
+
+# workflow action master
+class WorkflowActionMaster(Base, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    workflow_action_name: str = Field(sa_column_kwargs={"nullable": False, "unique": True})
+
+    # Relationship with transitions
+    transitions: List["WorkflowTransition"] = Relationship(
+        back_populates="action_master",
+        sa_relationship_kwargs={"foreign_keys": "[WorkflowTransition.action_id]"}
+    )
+
+
+
 class WorkflowActionPermittedRole(Base, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
     workflow_action_id: int = Field(foreign_key="workflowaction.id")
     role_id: int = Field(foreign_key="role.id")
 
-    workflow_action: 'WorkflowAction' = Relationship(back_populates="permitted_roles")
-    role: 'Role' = Relationship(back_populates="transitions")
-
+    workflow_action: "WorkflowAction" = Relationship(back_populates="permitted_roles")
+    role: "Role" = Relationship(back_populates="permitted_roles")
