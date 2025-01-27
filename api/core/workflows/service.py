@@ -6,6 +6,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from typing import Optional, List
 
 from api.core.roles.models import Role
+from api.utility.errors import BecoException
 from .models import Workflow, WorkflowActionMaster, WorkflowDocumentState, WorkflowTransition, WorkflowState
 from .schemas import WorkflowBase, WorkflowCreate, WorkflowDocumentStateRead, WorkflowRead, WorkflowDocumentStateBase, WorkflowTransitionBase, WorkflowTransitionRead
 from sqlalchemy.exc import SQLAlchemyError
@@ -46,7 +47,12 @@ class WorkflowService:
             missing_states = set(state_names) - set(state_mapping.keys())
             if missing_states:
                 logger.error("Missing workflow states: %s", missing_states)
-                raise HTTPException(status_code=400, detail=f"Invalid workflow states: {', '.join(missing_states)}")
+                raise BecoException(
+                message=f"Invalid workflow states: {', '.join(missing_states)}",
+                error_code="invalid_workflow_states",
+                status_code=400
+            )
+
 
             # Add document states
             document_states_to_add = [
@@ -56,7 +62,7 @@ class WorkflowService:
                     doc_status=doc_state.doc_status,
                     update_field=doc_state.update_field,
                     update_value=doc_state.update_value,
-                    only_allow_edit_for=doc_state.only_allow_edit_for, # here is waiting role ids
+                    only_allow_edit_for=await self.map_role_names_to_ids(session, doc_state.only_allow_edit_for),
                     message=doc_state.message,
                     is_optional_state=doc_state.is_optional_state,
                 )
@@ -75,8 +81,11 @@ class WorkflowService:
             missing_actions = set(action_names) - set(action_mapping.keys())
             if missing_actions:
                 logger.error("Missing workflow actions: %s", missing_actions)
-                raise HTTPException(status_code=400, detail=f"Invalid workflow actions: {', '.join(missing_actions)}")
-
+                raise BecoException(
+                message=f"Missing workflow actions: {', '.join(missing_actions)}",
+                error_code="invalid_workflow_actions",
+                status_code=400
+            )
             # Add transitions
             transitions_to_add = []
             for transition in workflow_data.transitions:
@@ -88,11 +97,11 @@ class WorkflowService:
                 if not current_state_id or not next_state_id or not action_id:
                     logger.error("Invalid transition: %s -> %s with action %s", transition.current_state_name,
                                 transition.next_state_name, transition.action)
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Invalid transition: {transition.current_state_name} -> {transition.next_state_name} with action {transition.action}",
-                    )
-
+                    raise BecoException(
+                    message=f"Invalid transition: {transition.current_state_name} -> {transition.next_state_name} with action {transition.action}",
+                    error_code="invalid_transition",
+                    status_code=400
+                )
                 # Optionally map allowed_role_id
                 allowed_role_id = None
                 if transition.allowed_roles:
@@ -168,11 +177,17 @@ class WorkflowService:
             return response
 
         except SQLAlchemyError as e:
-            logger.error("Database error during workflow creation: %s", e, exc_info=True)
-            raise HTTPException(status_code=500, detail=f"Database error: {e}")
+            raise BecoException(
+            message="Database operation failed",
+            error_code="database_failure",
+            status_code=500
+        ) from e
         except Exception as e:
-            logger.error("Unexpected error during workflow creation: %s", e, exc_info=True)
-            raise HTTPException(status_code=500, detail=f"Unexpected error: {e}")
+            raise BecoException(
+            message="An unexpected error occurred",
+            error_code="unexpected_error",
+            status_code=500
+        ) from e
 
 
 
@@ -194,17 +209,27 @@ class WorkflowService:
 
                 if not workflows:
                     logger.warning("No workflows found.")
-                    raise HTTPException(status_code=404, detail="No workflows found.")
+                    raise BecoException(
+                        message="No workflows found.",
+                        error_code="no_workflows",
+                        status_code=404
+                    )
 
                 logger.info("Fetched %d workflows.", len(workflows))
                 return [self._prepare_workflow_response(workflow) for workflow in workflows]
 
             except SQLAlchemyError as e:
-                logger.error("Database error while fetching workflows: %s", e, exc_info=True)
-                raise HTTPException(status_code=500, detail=f"Database error: {e}")
+                raise BecoException(
+                message="Database operation failed",
+                error_code="database_failure",
+                status_code=500
+            ) from e
             except Exception as e:
-                logger.error("Unexpected error while fetching workflows: %s", e, exc_info=True)
-                raise HTTPException(status_code=500, detail=f"Unexpected error: {e}")
+                raise BecoException(
+                message="An unexpected error occurred",
+                error_code="unexpected_error",
+                status_code=500
+            ) from e
 
     async def get_workflow_by_id(self, session: AsyncSession, workflow_id: int) -> WorkflowRead:
         """
@@ -288,6 +313,11 @@ class WorkflowService:
             transitions=transitions,
         )
 
+
+
+
+
+
     async def get_workflow_by_name(self, session: AsyncSession, workflow_name: str) -> Optional[Workflow]:
         """
         Fetch a workflow by its name.
@@ -301,133 +331,35 @@ class WorkflowService:
 
 
 
-    
+   
 
 
-    async def get_all_workflows(self, session: AsyncSession) -> List[WorkflowRead]:
-            """
-            Fetch all workflows with their document states and transitions.
-            """
-            logger.info("Fetching all workflows...")
 
-            try:
-                stmt = select(Workflow).options(
-                    selectinload(Workflow.document_states).selectinload(WorkflowDocumentState.state),
-                    selectinload(Workflow.transitions).selectinload(WorkflowTransition.current_state),
-                    selectinload(Workflow.transitions).selectinload(WorkflowTransition.next_state),
-                    selectinload(Workflow.transitions).selectinload(WorkflowTransition.action_master),
-                    selectinload(Workflow.transitions).selectinload(WorkflowTransition.allowed_role),
-                )
-                workflows = (await session.exec(stmt)).all()
-
-                if not workflows:
-                    logger.warning("No workflows found.")
-                    raise HTTPException(status_code=404, detail="No workflows found.")
-
-                logger.info("Fetched %d workflows.", len(workflows))
-                return [self._prepare_workflow_response(workflow) for workflow in workflows]
-
-            except SQLAlchemyError as e:
-                logger.error("Database error while fetching workflows: %s", e, exc_info=True)
-                raise HTTPException(status_code=500, detail=f"Database error: {e}")
-            except Exception as e:
-                logger.error("Unexpected error while fetching workflows: %s", e, exc_info=True)
-                raise HTTPException(status_code=500, detail=f"Unexpected error: {e}")
-
-    async def get_workflow_by_id(self, session: AsyncSession, workflow_id: int) -> WorkflowRead:
+    async def map_role_names_to_ids(self, session: AsyncSession, role_names: Optional[List[str]]) -> Optional[List[int]]:
         """
-        Fetch a single workflow by ID with its document states and transitions.
+        Map role names to their corresponding IDs by querying the database.
         """
-        logger.info("Fetching workflow with ID: %d", workflow_id)
+        logger.info("Mapping role names to IDs...")
+        if not role_names:
+            return None
 
-        try:
-            stmt = select(Workflow).where(Workflow.id == workflow_id).options(
-                selectinload(Workflow.document_states).selectinload(WorkflowDocumentState.state),
-                selectinload(Workflow.transitions).selectinload(WorkflowTransition.current_state),
-                selectinload(Workflow.transitions).selectinload(WorkflowTransition.next_state),
-                selectinload(Workflow.transitions).selectinload(WorkflowTransition.action_master),
-                selectinload(Workflow.transitions).selectinload(WorkflowTransition.allowed_role),
+        # Query the database for roles with the provided names
+        roles = await session.exec(select(Role).where(Role.name.in_(role_names)))
+        roles_list = roles.all()
+
+        # Create a mapping of role names to IDs
+        role_mapping = {role.name: role.id for role in roles_list}
+
+        # Check if all role names were found in the database
+        missing_roles = set(role_names) - set(role_mapping.keys())
+        if missing_roles:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid role names: {', '.join(missing_roles)}",
             )
-            workflow = (await session.exec(stmt)).first()
 
-            if not workflow:
-                logger.warning("Workflow with ID %d not found.", workflow_id)
-                raise HTTPException(status_code=404, detail="Workflow not found.")
-
-            logger.info("Workflow with ID %d fetched successfully.", workflow_id)
-            return self._prepare_workflow_response(workflow)
-
-        except SQLAlchemyError as e:
-            logger.error("Database error while fetching workflow ID %d: %s", workflow_id, e, exc_info=True)
-            raise HTTPException(status_code=500, detail=f"Database error: {e}")
-        except Exception as e:
-            logger.error("Unexpected error while fetching workflow ID %d: %s", workflow_id, e, exc_info=True)
-            raise HTTPException(status_code=500, detail=f"Unexpected error: {e}")
-
-
-
-
-    def _prepare_workflow_response(self, workflow: Workflow) -> WorkflowRead:
-        """
-        Helper function to prepare WorkflowRead response.
-        """
-        # Prepare document states
-        document_states = [
-            WorkflowDocumentStateRead(
-                id=state.id,
-                doc_status=state.doc_status,
-                update_field=state.update_field,
-                update_value=state.update_value,
-                only_allow_edit_for=state.only_allow_edit_for,
-                message=state.message,
-                is_optional_state=state.is_optional_state,
-                workflow_state_name=state.state.state,
-            )
-            for state in workflow.document_states
-        ]
-
-        # Prepare transitions
-        transitions = [
-            WorkflowTransitionRead(
-                id=transition.id,  # Include the ID field
-                allowed_role_name=transition.allowed_role.name if transition.allowed_role else None,  # Map allowed_role_name
-                data=WorkflowTransitionBase(
-                    current_state_name=transition.current_state.state,
-                    next_state_name=transition.next_state.state,
-                    action=transition.action_master.workflow_action_name,
-                    allowed_roles=[transition.allowed_role.name] if transition.allowed_role else [],
-                    allowed_role_id=transition.allowed_role_id,  # Explicitly include allowed_role_id
-                )
-            )
-            for transition in workflow.transitions
-        ]
-
-        # Prepare the workflow response
-        return WorkflowRead(
-            data=WorkflowBase(
-                workflow_name=workflow.workflow_name,
-                document_type_id=workflow.document_type_id,
-                is_active=workflow.is_active,
-                dont_override_status=workflow.dont_override_status,
-                send_email_alert=workflow.send_email_alert,
-                workflow_state_field=workflow.workflow_state_field,
-            ),
-            document_states=document_states,
-            transitions=transitions,
-        )
-
-    async def get_workflow_by_name(self, session: AsyncSession, workflow_name: str) -> Optional[Workflow]:
-        """
-        Fetch a workflow by its name.
-        """
-        stmt = select(Workflow).where(Workflow.workflow_name == workflow_name)
-        result = await session.exec(stmt)
-        return result.first()
-    
-
-
-
-
+        # Return the list of role IDs
+        return [role_mapping[name] for name in role_names]
 
     
 
@@ -441,7 +373,7 @@ class WorkflowService:
             # Fetch the existing workflow with related data preloaded
             workflow = await session.exec(
                 select(Workflow)
-                .where(Workflow.id == workflow_id)
+                .where(Workflow.id == workflow_id,Workflow.disabled == False)
                 .options(
                     selectinload(Workflow.document_states),
                     selectinload(Workflow.transitions),
@@ -451,7 +383,11 @@ class WorkflowService:
 
             if not workflow:
                 logger.error("Workflow with ID %s not found.", workflow_id)
-                raise HTTPException(status_code=404, detail="Workflow not found.")
+                raise BecoException(
+                message="No workflows found.",
+                error_code="no_workflows",
+                status_code=404
+            )
 
             # Update workflow fields
             logger.info("Updating workflow fields...")
@@ -475,7 +411,11 @@ class WorkflowService:
             missing_states = set(state_names) - set(state_mapping.keys())
             if missing_states:
                 logger.error("Missing workflow states: %s", missing_states)
-                raise HTTPException(status_code=400, detail=f"Invalid workflow states: {', '.join(missing_states)}")
+                raise BecoException(
+                    message=f"Invalid workflow states: {', '.join(missing_states)}",
+                    error_code="invalid_workflow_states",
+                    status_code=400
+                )
 
             # Handle document states
             logger.info("Updating document states...")
@@ -525,7 +465,11 @@ class WorkflowService:
             missing_actions = set(action_names) - set(action_mapping.keys())
             if missing_actions:
                 logger.error("Missing workflow actions: %s", missing_actions)
-                raise HTTPException(status_code=400, detail=f"Invalid workflow actions: {', '.join(missing_actions)}")
+                raise BecoException(
+                    message=f"Invalid workflow Actions: {', '.join(missing_actions)}",
+                    error_code="invalid_workflow_states",
+                    status_code=400
+                )
 
             # Handle transitions
             logger.info("Updating transitions...")
@@ -578,8 +522,14 @@ class WorkflowService:
             return self._prepare_workflow_response(workflow)
 
         except SQLAlchemyError as e:
-            logger.error("Database error during workflow update: %s", e, exc_info=True)
-            raise HTTPException(status_code=500, detail=f"Database error: {e}")
+            raise BecoException(
+                message="Database operation failed",
+                error_code="database_failure",
+                status_code=500
+            ) from e
         except Exception as e:
-            logger.error("Unexpected error during workflow update: %s", e, exc_info=True)
-            raise HTTPException(status_code=500, detail=f"Unexpected error: {e}")
+            raise BecoException(
+                message="An unexpected error occurred",
+                error_code="unexpected_error",
+                status_code=500
+            ) from e

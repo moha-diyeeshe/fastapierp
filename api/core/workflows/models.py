@@ -35,7 +35,7 @@ class WorkflowDocumentState(Base, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     workflow_id: int = Field(foreign_key="workflow.id")
     state_id: int = Field(foreign_key="workflowstate.id", nullable=False)
-    doc_status: str = Field(sa_column_kwargs={"nullable": False})
+    doc_status: int = Field(sa_column_kwargs={"nullable": False})  # Changed to int directly
     update_field: str = Field(sa_column_kwargs={"nullable": False})
     update_value: str = Field(sa_column_kwargs={"nullable": False})
     only_allow_edit_for: int = Field(foreign_key="role.id")

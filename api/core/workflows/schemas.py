@@ -32,10 +32,10 @@ class WorkflowStateRead(BaseModel):
 
 # Document State Schema
 class WorkflowDocumentStateBase(BaseModel):
-    doc_status: str  # Represents document's current status
+    doc_status: int  # Represents document's current status
     update_field: str  # Field to update
     update_value: str  # The value to set
-    only_allow_edit_for: Optional[int] = None  # Role ID allowed to edit
+    only_allow_edit_for: Optional[int] = None  # List of role names allowed to edit
     message: Optional[str] = None  # Step message
     is_optional_state: bool = False  # Indicates if optional
     workflow_state_name: str  # User input state name to be mapped
@@ -43,15 +43,18 @@ class WorkflowDocumentStateBase(BaseModel):
     class Config:
         json_schema_extra = {
             "example": {
-                "doc_status": "Received",
+                "doc_status": "0,1,2 0 in progress 1 approved 2 rejected",
                 "update_field": "review_status",
                 "update_value": "Pending",
-                "only_allow_edit_for": 3,
+                "only_allow_edit_for": 'admin',
                 "message": "HR to review the application",
                 "is_optional_state": False,
                 "workflow_state_name": "In Review"
             }
         }
+
+
+
 
 class WorkflowDocumentStateRead(WorkflowDocumentStateBase):
      id: int  # Add any additional fields expected in the response
@@ -142,7 +145,7 @@ class WorkflowCreate(WorkflowBase):
                 "workflow_state_field": "status",
                 "document_states": [
                     {
-                        "doc_status": "Received",
+                        "doc_status": "0,1,2 0 in progress 1 approved 2 rejected",
                         "update_field": "review_status",
                         "update_value": "Pending",
                         "only_allow_edit_for": 3,
@@ -151,7 +154,7 @@ class WorkflowCreate(WorkflowBase):
                         "workflow_state_name": "Received"
                     },
                     {
-                        "doc_status": "Under Review",
+                        "doc_status": "0,1,2 0 in progress 1 approved 2 rejected",
                         "update_field": "review_status",
                         "update_value": "In Progress",
                         "only_allow_edit_for": 3,
@@ -160,7 +163,7 @@ class WorkflowCreate(WorkflowBase):
                         "workflow_state_name": "Under Review"
                     },
                     {
-                        "doc_status": "Approved",
+                       "doc_status": "0,1,2 0 in progress 1 approved 2 rejected",
                         "update_field": "review_status",
                         "update_value": "Approved",
                         "only_allow_edit_for": 3,
