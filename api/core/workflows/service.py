@@ -1,9 +1,10 @@
 from datetime import datetime
 import logging
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
-from typing import Optional, List
+from typing import Optional, List, Tuple
 
 from api.core.roles.models import Role
 from api.utility.errors import BecoException
@@ -12,8 +13,10 @@ from .schemas import WorkflowBase, WorkflowCreate, WorkflowDocumentStateRead, Wo
 from sqlalchemy.exc import SQLAlchemyError
 
 from sqlalchemy.orm import selectinload
+from sqlalchemy import and_
 
 
+from sqlalchemy import func
 logger = logging.getLogger(__name__)
 
 class WorkflowService:
@@ -191,45 +194,52 @@ class WorkflowService:
 
 
 
-    async def get_all_workflows(self, session: AsyncSession) -> List[WorkflowRead]:
-            """
-            Fetch all workflows with their document states and transitions.
-            """
-            logger.info("Fetching all workflows...")
 
-            try:
-                stmt = select(Workflow).options(
-                    selectinload(Workflow.document_states).selectinload(WorkflowDocumentState.state),
-                    selectinload(Workflow.transitions).selectinload(WorkflowTransition.current_state),
-                    selectinload(Workflow.transitions).selectinload(WorkflowTransition.next_state),
-                    selectinload(Workflow.transitions).selectinload(WorkflowTransition.action_master),
-                    selectinload(Workflow.transitions).selectinload(WorkflowTransition.allowed_role),
+    async def get_all_workflows(self, session: AsyncSession, limit: int = 10, offset: int = 0, query: Optional[str] = None) -> Tuple[List[WorkflowRead], int]:
+        """
+        Fetch all non-disabled workflows with their document states and transitions, with pagination and optional filtering based on a query string.
+        """
+        try:
+            # Build the base query with eager loading
+            stmt = select(Workflow).options(
+                selectinload(Workflow.document_states).selectinload(WorkflowDocumentState.state),
+                selectinload(Workflow.transitions).selectinload(WorkflowTransition.current_state),
+                selectinload(Workflow.transitions).selectinload(WorkflowTransition.next_state),
+                selectinload(Workflow.transitions).selectinload(WorkflowTransition.action_master),
+                selectinload(Workflow.transitions).selectinload(WorkflowTransition.allowed_role),
+            ).where(Workflow.disabled == False)  # Filter out disabled workflows
+
+            # Apply search filter if query is provided
+            if query:
+                stmt = stmt.where(
+                    Workflow.workflow_name.ilike(f"%{query}%")  # Assuming workflow_name is the field to search
                 )
-                workflows = (await session.exec(stmt)).all()
 
-                if not workflows:
-                    logger.warning("No workflows found.")
-                    raise BecoException(
-                        message="No workflows found.",
-                        error_code="no_workflows",
-                        status_code=404
-                    )
+            stmt = stmt.limit(limit).offset(offset)
+            workflows = (await session.exec(stmt)).all()
 
-                logger.info("Fetched %d workflows.", len(workflows))
-                return [self._prepare_workflow_response(workflow) for workflow in workflows]
+            # Calculate total count including the filter but excluding pagination limits
+            total_count_stmt = select(func.count()).select_from(
+                select(Workflow).where(and_(
+                    Workflow.disabled == False,
+                    stmt.whereclause
+                ))
+            )
+            total_count = (await session.exec(total_count_stmt)).first()
 
-            except SQLAlchemyError as e:
-                raise BecoException(
-                message="Database operation failed",
-                error_code="database_failure",
-                status_code=500
+            if not workflows:
+                logger.warning("No workflows found at the current page.")
+                return [], 0
+
+            return [self._prepare_workflow_response(workflow) for workflow in workflows], total_count
+
+        except SQLAlchemyError as e:
+            logger.error(f"Database operation failed: {str(e)}")
+            raise HTTPException(
+                status_code=500,
+                detail="Database operation failed"
             ) from e
-            except Exception as e:
-                raise BecoException(
-                message="An unexpected error occurred",
-                error_code="unexpected_error",
-                status_code=500
-            ) from e
+
 
     async def get_workflow_by_id(self, session: AsyncSession, workflow_id: int) -> WorkflowRead:
         """
@@ -533,3 +543,150 @@ class WorkflowService:
                 error_code="unexpected_error",
                 status_code=500
             ) from e
+        
+
+
+
+    async def get_state_by_id(self, session: AsyncSession, state_id: int) -> Optional[WorkflowState]:
+        """
+        Fetch a specific workflow state by its ID.
+        """
+        statement = select(WorkflowState).where(WorkflowState.id == state_id)
+        result = await session.exec(statement)
+        return result.first()
+
+    async def get_all_states(self, session: AsyncSession, query: Optional[str] = None, limit: int = 10, offset: int = 0) -> Tuple[List[WorkflowState], int]:
+        """
+        Fetch all workflow states with pagination and optional filtering by a query string.
+        """
+        query_stmt = select(WorkflowState)
+        if query:
+            query_stmt = query_stmt.where(WorkflowState.state.ilike(f"%{query}%"))
+
+        total_count_stmt = select(func.count()).select_from(
+            select(WorkflowState.id).where(query_stmt.whereclause)
+        )
+        total_count = await session.scalar(total_count_stmt)
+
+        query_stmt = query_stmt.limit(limit).offset(offset)
+        result = await session.exec(query_stmt)
+        states = result.all()
+
+        return states, total_count
+
+
+    async def get_state_by_name(self, session: AsyncSession, name: str) -> Optional[WorkflowState]:
+        """
+        Fetch a workflow state by its name to check for uniqueness.
+        """
+        statement = select(WorkflowState).where(WorkflowState.state == name)
+        result = await session.exec(statement)
+        return result.first()
+
+    async def create_workflow_state(self,session: AsyncSession, state_data: WorkflowState) -> WorkflowState:
+        """
+        Create a new workflow state, assuming the name has been verified as unique.
+        """
+        session.add(state_data)
+        await session.commit()
+        await session.refresh(state_data)
+        return state_data
+
+    async def update_workflow_state(self, session: AsyncSession, state_id: int, update_data: dict) -> WorkflowState:
+        """
+        Update an existing workflow state.
+        """
+        statement = select(WorkflowState).where(WorkflowState.id == state_id)
+        result = await session.exec(statement)
+        state = result.first()
+        if state:
+            for key, value in update_data.items():
+                setattr(state, key, value)
+            await session.commit()
+            await session.refresh(state)
+        return state
+
+    async def delete_workflow_state(self, session: AsyncSession, state_id: int) -> Optional[WorkflowState]:
+        """
+        Soft delete a workflow state by marking it as disabled, ensuring the state exists and is not already disabled.
+        """
+        statement = select(WorkflowState).where(WorkflowState.id == state_id, WorkflowState.disabled == False)
+        result = await session.exec(statement)
+        state = result.first()
+        if state:
+            state.disabled = True
+            await session.commit()
+            await session.refresh(state)
+            return state
+        else:
+            return None  # State not found or already disabled
+        
+
+
+
+
+    async def create_action_master(self, session: AsyncSession, action_data: WorkflowActionMaster) -> WorkflowActionMaster:
+        session.add(action_data)
+        await session.commit()
+        await session.refresh(action_data)
+        return action_data
+
+    async def get_action_master_by_id(self, session: AsyncSession, action_id: int) -> Optional[WorkflowActionMaster]:
+        statement = select(WorkflowActionMaster).where(WorkflowActionMaster.id == action_id)
+        result = await session.exec(statement)
+        return result.first()
+    
+    async def list_action_masters(self, session: AsyncSession, query: Optional[str] = None, limit: int = 10, offset: int = 0) -> Tuple[List[WorkflowActionMaster], int]:
+        """
+        List all action masters that are not disabled, with pagination, optionally filtered by a query string matching their names.
+        """
+        try:
+            query_stmt = select(WorkflowActionMaster).where(WorkflowActionMaster.disabled == False)  # Filter out disabled records
+            if query:
+                query_stmt = query_stmt.where(WorkflowActionMaster.workflow_action_name.ilike(f"%{query}%"))
+
+            total_count_stmt = select(func.count()).select_from(
+                select(WorkflowActionMaster.id).where(query_stmt.whereclause)
+            )
+            total_count = await session.scalar(total_count_stmt)
+
+            query_stmt = query_stmt.limit(limit).offset(offset)
+            result = await session.exec(query_stmt)
+            actions = result.all()
+
+
+            return actions, total_count
+        except Exception as e:
+            logger.error(f"Error fetching action masters: {e}")
+            raise
+
+
+
+    async def update_action_master(self, session: AsyncSession, action_id: int, update_data: dict) -> Optional[WorkflowActionMaster]:
+        statement = select(WorkflowActionMaster).where(WorkflowActionMaster.id == action_id)
+        result = await session.exec(statement)
+        action = result.first()
+        if action:
+            for key, value in update_data.items():
+                setattr(action, key, value)
+            action.updated_date = datetime.utcnow()
+            await session.commit()
+            await session.refresh(action)
+            return action
+        return None
+
+
+
+
+    async def delete_action_master(self, session: AsyncSession, action_id: int) -> Optional[WorkflowActionMaster]:
+        statement = select(WorkflowActionMaster).where(WorkflowActionMaster.id == action_id,WorkflowState.disabled == False)
+        result = await session.exec(statement)
+        action = result.first()
+        if action:
+            # Assuming soft delete is done by a disabled field
+            action.disabled = True
+            await session.commit()
+            await session.refresh(action)
+            return action
+        print(action)
+        return None

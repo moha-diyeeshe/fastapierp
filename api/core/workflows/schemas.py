@@ -11,6 +11,12 @@ class DocumentTypeRead(BaseModel):
     data: DocumentTypeBase
 
 
+
+
+
+
+
+
 # Workflow State Schema (Display purpose only)
 class WorkflowStateBase(BaseModel):
     state: str
@@ -27,7 +33,43 @@ class WorkflowStateBase(BaseModel):
         }
 
 class WorkflowStateRead(BaseModel):
+    id:int
     data: WorkflowStateBase
+
+
+
+
+
+# Workflow Action Master Base Schema
+class WorkflowActionMasterBase(BaseModel):
+    workflow_action_name: str
+    description: Optional[str] = None
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "action_name": "Approve",
+                "description": "Approves the document or workflow step."
+            }
+        }
+
+# Workflow Action Master Read Schema
+class WorkflowActionMasterRead(BaseModel):
+    id: int
+    data: WorkflowActionMasterBase
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "id": 1,
+                "data": {
+                    "action_name": "Approve",
+                    "description": "Approves the document or workflow step."
+                }
+            }
+        }
+
+
 
 
 # Document State Schema
@@ -233,5 +275,73 @@ class WorkflowRead(BaseModel):
                         "allowed_roles": ["HR Manager"]
                     }}
                 ]
+            }
+        }
+
+
+class PaginatedWorkflowsResponse(BaseModel):
+    workflows: List[WorkflowRead]
+    total: int
+    limit: int
+    offset: int
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "workflows": [
+                    # Examples of WorkflowRead objects
+                ],
+                "total": 100,
+                "limit": 10,
+                "offset": 0
+            }
+        }
+
+
+
+
+
+class PaginatedActionMastersResponse(BaseModel):
+    actions: List[WorkflowActionMasterRead]
+    total: int
+    limit: int
+    offset: int
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "actions": [
+                    {
+                        "id": 1,
+                        "data": {
+                            "workflow_action_name": "Approve",
+                            "description": "Approves the document or workflow step."
+                        }
+                    }
+                ],
+                "total": 100,
+                "limit": 10,
+                "offset": 0
+            }
+        }
+
+
+
+
+
+class PaginatedWorkflowStatesResponse(BaseModel):
+    states: List[WorkflowStateRead]
+    total: int
+    limit: int
+    offset: int
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "states": [
+                    {"id": 1, "data": {"state": "Draft", "icon": "draft_icon", "style": "primary"}}
+                ],
+                "total": 100,
+                "limit": 10,
+                "offset": 0
             }
         }

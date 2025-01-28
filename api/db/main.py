@@ -53,6 +53,8 @@ class Base(SQLModel):
     modified_by_id: Optional[int] = Field(default=None, foreign_key="user.id")
     created_date: datetime = Field(default_factory=datetime.utcnow)
     updated_date: datetime = Field(default_factory=datetime.utcnow)
+    disabled: Optional[bool] = Field(default=False)
+    idx: Optional[int] = Field(default=None)  # Optional integer field
 
 
 async def init_db():
