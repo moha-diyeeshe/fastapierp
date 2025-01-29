@@ -81,8 +81,8 @@ class WorkflowTransition(Base, table=True):
 class WorkflowState(Base, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     state: str = Field(sa_column_kwargs={"nullable": False})
-    icon: str = Field()
-    style: str = Field()
+    icon: str = Field(sa_column_kwargs={"nullable": True})
+    style: str = Field(sa_column_kwargs={"nullable": True})
 
     document_states: List["WorkflowDocumentState"] = Relationship(back_populates="state")
     current_transitions: List["WorkflowTransition"] = Relationship(

@@ -1,11 +1,12 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlmodel.ext.asyncio.session import AsyncSession
+from api.core.auth.models import User
 from api.core.workflows.models import WorkflowActionMaster, WorkflowState
 from api.db.main import get_session
 from .schemas import PaginatedActionMastersResponse, PaginatedWorkflowStatesResponse, PaginatedWorkflowsResponse, WorkflowActionMasterBase, WorkflowActionMasterRead, WorkflowCreate, WorkflowRead, WorkflowStateBase, WorkflowStateRead
 from .service import WorkflowService
-from api.utility.dependencies import RoleChecker
+from api.utility.dependencies import RoleChecker, get_current_user
 
 workflow_router = APIRouter()
 workflow_service = WorkflowService()
@@ -15,18 +16,22 @@ workflow_service = WorkflowService()
     response_model=WorkflowRead,
     status_code=status.HTTP_201_CREATED,
 )
-async def create_workflow(workflow_data: WorkflowCreate, session: AsyncSession = Depends(get_session)):
+async def create_workflow(workflow_data: WorkflowCreate, session: AsyncSession = Depends(get_session),current_user:  User = Depends(get_current_user)):
     """
     Create a new workflow and return it with all associated data.
     """
+    user_id = current_user.id  # Assuming 'id' is the attribute for user ID
+
     try:
+        if session.is_active:
+            await session.rollback()
         async with session.begin():  # Handle transaction here in the router only
             existing_workflow = await workflow_service.get_workflow_by_name(session, workflow_data.workflow_name)
 
             if existing_workflow:
                 raise HTTPException(status_code=400, detail="Workflow with this name already exists.")
 
-            created_workflow = await workflow_service.create_workflow(session, workflow_data)
+            created_workflow = await workflow_service.create_workflow(session, workflow_data,user_id)
             if not created_workflow:
                 raise HTTPException(status_code=500, detail="Failed to create workflow.")
 
@@ -66,14 +71,23 @@ async def get_workflow(workflow_id: int, session: AsyncSession = Depends(get_ses
 async def update_workflow(
     workflow_id: int,
     workflow_data: WorkflowCreate,
-    session: AsyncSession = Depends(get_session)
+    
+    current_user:  User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
 ):
     """
     Update an existing workflow.
     """
+    user_id = current_user.id  # Assuming 'id' is the attribute for user ID
+
+        # Ensure no active transaction exists, if so rollback
+        
+
     try:
+        if session.is_active:
+            await session.rollback()
         async with session.begin():  # Transaction management
-            updated_workflow = await workflow_service.update_workflow(session, workflow_id, workflow_data)
+            updated_workflow = await workflow_service.update_workflow(session, workflow_id, workflow_data,user_id)
             if not updated_workflow:
                 raise HTTPException(status_code=500, detail="Failed to update workflow.")
             return updated_workflow
@@ -105,8 +119,8 @@ async def list_workflow_states(query: Optional[str] = None, limit: int = Query(1
 
 
 
-@workflow_router.post("/workflow-states/", response_model=WorkflowStateRead)
-async def create_state(state_data: WorkflowStateBase, session: AsyncSession = Depends(get_session)):
+@workflow_router.post("/workflow-states/add", response_model=WorkflowStateRead)
+async def create_state(state_data: WorkflowStateBase, session: AsyncSession = Depends(get_session), current_user: User = Depends(get_current_user)):
     print("Received state data:", state_data.model_dump_json(indent=2))
     
     # Check if the state name already exists
@@ -115,8 +129,14 @@ async def create_state(state_data: WorkflowStateBase, session: AsyncSession = De
         raise HTTPException(status_code=400, detail="A state with the given name already exists.")
     
     new_state = WorkflowState(**state_data.model_dump())
-    created_state = await workflow_service.create_workflow_state(session, new_state)
+    created_state = await workflow_service.create_workflow_state(session, new_state, current_user.id)
     return WorkflowStateRead(id=created_state.id, data=state_data)
+
+
+
+
+
+
 
 # Retrieve a specific workflow state by ID
 @workflow_router.get("/workflow-states/{state_id}", response_model=WorkflowStateRead)
@@ -128,17 +148,17 @@ async def get_state(state_id: int, session: AsyncSession = Depends(get_session))
 
 # Update an existing workflow state
 @workflow_router.put("/workflow-states/{state_id}", response_model=WorkflowStateRead)
-async def update_state(state_id: int, state_data: WorkflowStateBase, session: AsyncSession = Depends(get_session)):
+async def update_state(state_id: int, state_data: WorkflowStateBase, session: AsyncSession = Depends(get_session),current_user: User = Depends(get_current_user)):
     update_data = state_data.model_dump(exclude_unset=True)
-    updated_state = await workflow_service.update_workflow_state(session, state_id, update_data)
+    updated_state = await workflow_service.update_workflow_state(session, state_id, update_data,current_user.id)
     if not updated_state:
         raise HTTPException(status_code=404, detail="Workflow state not found")
     return WorkflowStateRead(id=updated_state.id, data=WorkflowStateBase(**updated_state.model_dump()))
 
 # Delete a workflow state
 @workflow_router.delete("/workflow-states/{state_id}", status_code=204)
-async def delete_state(state_id: int, session: AsyncSession = Depends(get_session)):
-    state = await workflow_service.delete_workflow_state(session, state_id)
+async def delete_state(state_id: int, session: AsyncSession = Depends(get_session),current_user: User = Depends(get_current_user)):
+    state = await workflow_service.delete_workflow_state(session, state_id,current_user.id)
     if not state:
         raise HTTPException(status_code=404, detail="No active (non-disabled) workflow state found with the given ID.")
     return {"message": "Workflow state deleted successfully"}
@@ -156,9 +176,9 @@ async def delete_state(state_id: int, session: AsyncSession = Depends(get_sessio
 
 
 @workflow_router.post("/action-masters/add", response_model=WorkflowActionMasterRead, status_code=201)
-async def create_action_master(action_data: WorkflowActionMasterBase, session: AsyncSession = Depends(get_session)):
+async def create_action_master(action_data: WorkflowActionMasterBase, session: AsyncSession = Depends(get_session),current_user: User = Depends(get_current_user)):
     new_action = WorkflowActionMaster(**action_data.model_dump())
-    created_action = await workflow_service.create_action_master(session, new_action)
+    created_action = await workflow_service.create_action_master(session, new_action,current_user.id)
     return WorkflowActionMasterRead(id=created_action.id, data=action_data)
 
 # Retrieve a specific action master by ID
@@ -171,17 +191,17 @@ async def get_action_master(action_id: int, session: AsyncSession = Depends(get_
 
 # Update an existing action master
 @workflow_router.put("/action-masters/update/{action_id}", response_model=WorkflowActionMasterRead)
-async def update_action_master(action_id: int, action_data: WorkflowActionMasterBase, session: AsyncSession = Depends(get_session)):
+async def update_action_master(action_id: int, action_data: WorkflowActionMasterBase, session: AsyncSession = Depends(get_session),current_user: User = Depends(get_current_user)): 
     update_data = action_data.model_dump(exclude_unset=True)
-    updated_action = await workflow_service.update_action_master(session, action_id, update_data)
+    updated_action = await workflow_service.update_action_master(session, action_id, update_data,current_user.id)
     if not updated_action:
         raise HTTPException(status_code=404, detail="Action master not found")
     return WorkflowActionMasterRead(id=updated_action.id, data=action_data)
 
 # Delete an action master
 @workflow_router.delete("/action-masters/delete/{action_id}", status_code=204)
-async def delete_action_master(action_id: int, session: AsyncSession = Depends(get_session)):
-    action = await workflow_service.delete_action_master(session, action_id)
+async def delete_action_master(action_id: int, session: AsyncSession = Depends(get_session),current_user: User = Depends(get_current_user)):    
+    action = await workflow_service.delete_action_master(session, action_id,current_user.id)
     print(action)
 
     if not action:

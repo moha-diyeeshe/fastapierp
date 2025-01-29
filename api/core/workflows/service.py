@@ -20,7 +20,7 @@ from sqlalchemy import func
 logger = logging.getLogger(__name__)
 
 class WorkflowService:
-    async def create_workflow(self, session: AsyncSession, workflow_data: WorkflowCreate) -> WorkflowRead:
+    async def create_workflow(self, session: AsyncSession, workflow_data: WorkflowCreate,user_id:int) -> WorkflowRead:
         """
         Create a new workflow with document states and transitions.
         """
@@ -36,6 +36,8 @@ class WorkflowService:
                 dont_override_status=workflow_data.dont_override_status,
                 send_email_alert=workflow_data.send_email_alert,
                 workflow_state_field=workflow_data.workflow_state_field,
+                created_by_id=user_id,
+                modified_by_id=user_id
             )
             session.add(workflow)
             await session.flush()  # Get workflow ID after flush
@@ -373,7 +375,7 @@ class WorkflowService:
 
     
 
-    async def update_workflow(self, session: AsyncSession, workflow_id: int, workflow_data: WorkflowCreate) -> WorkflowRead:
+    async def update_workflow(self, session: AsyncSession, workflow_id: int, workflow_data: WorkflowCreate,user_id:int) -> WorkflowRead:
         """
         Update an existing workflow with document states and transitions.
         """
@@ -407,7 +409,9 @@ class WorkflowService:
             workflow.dont_override_status = workflow_data.dont_override_status
             workflow.send_email_alert = workflow_data.send_email_alert
             workflow.workflow_state_field = workflow_data.workflow_state_field
-            workflow.updated_date = datetime.utcnow()  # Update the modified timestamp
+            workflow.modified_date = datetime.utcnow()  # Update the modified timestamp
+            workflow.modified_by_id = user_id  # Update the modified_by field
+
 
             await session.flush()  # Save changes to the workflow
 
@@ -583,16 +587,18 @@ class WorkflowService:
         result = await session.exec(statement)
         return result.first()
 
-    async def create_workflow_state(self,session: AsyncSession, state_data: WorkflowState) -> WorkflowState:
+    async def create_workflow_state(self,session: AsyncSession, state_data: WorkflowState,user_id:int) -> WorkflowState:
         """
         Create a new workflow state, assuming the name has been verified as unique.
         """
+        state_data.created_by_id = user_id
+        state_data.modified_by_id = user_id
         session.add(state_data)
         await session.commit()
         await session.refresh(state_data)
         return state_data
 
-    async def update_workflow_state(self, session: AsyncSession, state_id: int, update_data: dict) -> WorkflowState:
+    async def update_workflow_state(self, session: AsyncSession, state_id: int, update_data: dict,user_id:int) -> WorkflowState:
         """
         Update an existing workflow state.
         """
@@ -602,91 +608,128 @@ class WorkflowService:
         if state:
             for key, value in update_data.items():
                 setattr(state, key, value)
+            state.modified_by_id = user_id
+            state.modified_date =datetime.utcnow
             await session.commit()
             await session.refresh(state)
         return state
 
-    async def delete_workflow_state(self, session: AsyncSession, state_id: int) -> Optional[WorkflowState]:
+
+    async def update_workflow_state(self, session: AsyncSession, state_id: int, update_data: dict, user_id: int) -> WorkflowState:
         """
-        Soft delete a workflow state by marking it as disabled, ensuring the state exists and is not already disabled.
+        Update an existing workflow state with enhanced error handling to log details before rolling back.
         """
-        statement = select(WorkflowState).where(WorkflowState.id == state_id, WorkflowState.disabled == False)
+  
+        statement = select(WorkflowState).where(WorkflowState.id == state_id)
         result = await session.exec(statement)
         state = result.first()
-        if state:
-            state.disabled = True
+        if not state:
+            return None  # Or raise an HTTPException if this is meant to be used in an API
+
+        for key, value in update_data.items():
+            setattr(state, key, value)
+
+            state.modified_by_id = user_id
+            state.modified_date = datetime.utcnow()
+
             await session.commit()
             await session.refresh(state)
             return state
-        else:
-            return None  # State not found or already disabled
-        
+
+       
 
 
 
 
-    async def create_action_master(self, session: AsyncSession, action_data: WorkflowActionMaster) -> WorkflowActionMaster:
-        session.add(action_data)
-        await session.commit()
-        await session.refresh(action_data)
-        return action_data
+
+    async def delete_workflow_state(self, session: AsyncSession, state_id: int,user_id:int) -> Optional[WorkflowState]:
+            """
+            Soft delete a workflow state by marking it as disabled, ensuring the state exists and is not already disabled.
+            """
+            statement = select(WorkflowState).where(WorkflowState.id == state_id, WorkflowState.disabled == False)
+            result = await session.exec(statement)
+            state = result.first()
+            if state:
+                state.disabled = True
+                state.modified_by_id = user_id
+                state.modified_date = datetime.utcnow()
+                await session.commit()
+                await session.refresh(state)
+                return state
+            else:
+                return None  # State not found or already disabled
+            
+
+
+
+
+    async def create_action_master(self, session: AsyncSession, action_data: WorkflowActionMaster,user_id: int) -> WorkflowActionMaster:
+            action_data.created_by_id = user_id
+            action_data.modified_by_id = user_id
+            session.add(action_data)
+            await session.commit()
+            await session.refresh(action_data)
+            return action_data
 
     async def get_action_master_by_id(self, session: AsyncSession, action_id: int) -> Optional[WorkflowActionMaster]:
-        statement = select(WorkflowActionMaster).where(WorkflowActionMaster.id == action_id)
-        result = await session.exec(statement)
-        return result.first()
-    
+            statement = select(WorkflowActionMaster).where(WorkflowActionMaster.id == action_id)
+            result = await session.exec(statement)
+            return result.first()
+        
     async def list_action_masters(self, session: AsyncSession, query: Optional[str] = None, limit: int = 10, offset: int = 0) -> Tuple[List[WorkflowActionMaster], int]:
-        """
-        List all action masters that are not disabled, with pagination, optionally filtered by a query string matching their names.
-        """
-        try:
-            query_stmt = select(WorkflowActionMaster).where(WorkflowActionMaster.disabled == False)  # Filter out disabled records
-            if query:
-                query_stmt = query_stmt.where(WorkflowActionMaster.workflow_action_name.ilike(f"%{query}%"))
+            """
+            List all action masters that are not disabled, with pagination, optionally filtered by a query string matching their names.
+            """
+            try:
+                query_stmt = select(WorkflowActionMaster).where(WorkflowActionMaster.disabled == False)  # Filter out disabled records
+                if query:
+                    query_stmt = query_stmt.where(WorkflowActionMaster.workflow_action_name.ilike(f"%{query}%"))
 
-            total_count_stmt = select(func.count()).select_from(
-                select(WorkflowActionMaster.id).where(query_stmt.whereclause)
-            )
-            total_count = await session.scalar(total_count_stmt)
+                total_count_stmt = select(func.count()).select_from(
+                    select(WorkflowActionMaster.id).where(query_stmt.whereclause)
+                )
+                total_count = await session.scalar(total_count_stmt)
 
-            query_stmt = query_stmt.limit(limit).offset(offset)
-            result = await session.exec(query_stmt)
-            actions = result.all()
-
-
-            return actions, total_count
-        except Exception as e:
-            logger.error(f"Error fetching action masters: {e}")
-            raise
+                query_stmt = query_stmt.limit(limit).offset(offset)
+                result = await session.exec(query_stmt)
+                actions = result.all()
 
 
-
-    async def update_action_master(self, session: AsyncSession, action_id: int, update_data: dict) -> Optional[WorkflowActionMaster]:
-        statement = select(WorkflowActionMaster).where(WorkflowActionMaster.id == action_id)
-        result = await session.exec(statement)
-        action = result.first()
-        if action:
-            for key, value in update_data.items():
-                setattr(action, key, value)
-            action.updated_date = datetime.utcnow()
-            await session.commit()
-            await session.refresh(action)
-            return action
-        return None
+                return actions, total_count
+            except Exception as e:
+                logger.error(f"Error fetching action masters: {e}")
+                raise
 
 
 
+    async def update_action_master(self, session: AsyncSession, action_id: int, update_data: dict,user_id:int) -> Optional[WorkflowActionMaster]:
+            statement = select(WorkflowActionMaster).where(WorkflowActionMaster.id == action_id)
+            result = await session.exec(statement)
+            action = result.first()
+            if action:
+                for key, value in update_data.items():
+                    setattr(action, key, value)
+                action.modified_date = datetime.utcnow()
+                action.modified_by_id = user_id
+                await session.commit()
+                await session.refresh(action)
+                return action
+            return None
 
-    async def delete_action_master(self, session: AsyncSession, action_id: int) -> Optional[WorkflowActionMaster]:
-        statement = select(WorkflowActionMaster).where(WorkflowActionMaster.id == action_id,WorkflowState.disabled == False)
-        result = await session.exec(statement)
-        action = result.first()
-        if action:
-            # Assuming soft delete is done by a disabled field
-            action.disabled = True
-            await session.commit()
-            await session.refresh(action)
-            return action
-        print(action)
-        return None
+
+
+
+    async def delete_action_master(self, session: AsyncSession, action_id: int,user_id:int) -> Optional[WorkflowActionMaster]:
+            statement = select(WorkflowActionMaster).where(WorkflowActionMaster.id == action_id,WorkflowState.disabled == False)
+            result = await session.exec(statement)
+            action = result.first()
+            if action:
+                # Assuming soft delete is done by a disabled field
+                action.disabled = True
+                action.modified_date = datetime.utcnow()
+                action.modified_by_id = user_id
+                await session.commit()
+                await session.refresh(action)
+                return action
+            print(action)
+            return None

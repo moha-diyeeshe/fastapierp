@@ -52,7 +52,7 @@ class Base(SQLModel):
     created_by_id: Optional[int] = Field(default=None, foreign_key="user.id")
     modified_by_id: Optional[int] = Field(default=None, foreign_key="user.id")
     created_date: datetime = Field(default_factory=datetime.utcnow)
-    updated_date: datetime = Field(default_factory=datetime.utcnow)
+    modified_date: Optional[datetime] = Field(default_factory=datetime.utcnow)  # Allow NULL initially
     disabled: Optional[bool] = Field(default=False)
     idx: Optional[int] = Field(default=None)  # Optional integer field
 
