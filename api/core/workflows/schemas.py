@@ -100,6 +100,7 @@ class WorkflowDocumentStateBase(BaseModel):
 
 class WorkflowDocumentStateRead(WorkflowDocumentStateBase):
      id: int  # Add any additional fields expected in the response
+    #  only_allow_edit_for_name: str
 
 
 
@@ -237,6 +238,7 @@ class WorkflowCreate(WorkflowBase):
 
 
 class WorkflowRead(BaseModel):
+    id: int
     data: WorkflowBase
     document_states: List[WorkflowDocumentStateRead]
     transitions: List[WorkflowTransitionRead]

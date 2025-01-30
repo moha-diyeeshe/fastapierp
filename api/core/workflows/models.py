@@ -26,7 +26,7 @@ class Workflow(Base, table=True):
     #     default_factory=dict  # Default to empty dictionary
     # )
 
-    document_type: DocumentType = Relationship(back_populates="workflows")
+    document_type: "DocumentType" = Relationship(back_populates="workflows")
     document_states: List["WorkflowDocumentState"] = Relationship(back_populates="workflow")
     transitions: List["WorkflowTransition"] = Relationship(back_populates="workflow")
 
@@ -47,6 +47,7 @@ class WorkflowDocumentState(Base, table=True):
 
     workflow: Workflow = Relationship(back_populates="document_states")
     state: "WorkflowState" = Relationship(back_populates="document_states")
+    role: "Role" = Relationship(back_populates="document_states")
 
 
 class WorkflowTransition(Base, table=True):

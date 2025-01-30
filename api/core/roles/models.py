@@ -24,6 +24,9 @@ class Role(SQLModel, table=True):
     permitted_roles: List["WorkflowActionPermittedRole"] = Relationship(back_populates="role")
 
 
+    document_states: List["WorkflowDocumentState"] = Relationship(back_populates="role")
+
+
 
     disable: bool = Field(default=False, index=True)  # Soft delete field
 

@@ -20,6 +20,7 @@ from sqlalchemy import func
 logger = logging.getLogger(__name__)
 
 class WorkflowService:
+
     async def create_workflow(self, session: AsyncSession, workflow_data: WorkflowCreate,user_id:int) -> WorkflowRead:
         """
         Create a new workflow with document states and transitions.
@@ -67,7 +68,7 @@ class WorkflowService:
                     doc_status=doc_state.doc_status,
                     update_field=doc_state.update_field,
                     update_value=doc_state.update_value,
-                    only_allow_edit_for=await self.map_role_names_to_ids(session, doc_state.only_allow_edit_for),
+                    only_allow_edit_for=doc_state.only_allow_edit_for,
                     message=doc_state.message,
                     is_optional_state=doc_state.is_optional_state,
                 )
@@ -133,6 +134,7 @@ class WorkflowService:
 
             # Prepare the response while the session is active
             response = WorkflowRead(
+                id=workflow.id,
                 data=WorkflowBase(
                     workflow_name=workflow.workflow_name,
                     document_type_id=workflow.document_type_id,
@@ -146,6 +148,7 @@ class WorkflowService:
                 document_states=[
                     WorkflowDocumentStateRead(
                         id=doc_state.id,
+                        # only_allow_edit_for_name=doc_state.only_allow_edit_for.name if doc_state.only_allow_edit_for else None,
                         doc_status=doc_state.doc_status,
                         update_field=doc_state.update_field,
                         update_value=doc_state.update_value,
@@ -187,12 +190,12 @@ class WorkflowService:
             error_code="database_failure",
             status_code=500
         ) from e
-        except Exception as e:
-            raise BecoException(
-            message="An unexpected error occurred",
-            error_code="unexpected_error",
-            status_code=500
-        ) from e
+        # except Exception as e:
+        #     raise BecoException(
+        #     message="An unexpected error occurred",
+        #     error_code="unexpected_error",
+        #     status_code=500
+        # ) from e
 
 
 
@@ -252,6 +255,7 @@ class WorkflowService:
         try:
             stmt = select(Workflow).where(Workflow.id == workflow_id).options(
                 selectinload(Workflow.document_states).selectinload(WorkflowDocumentState.state),
+                selectinload(Workflow.document_states).selectinload(WorkflowDocumentState.role),
                 selectinload(Workflow.transitions).selectinload(WorkflowTransition.current_state),
                 selectinload(Workflow.transitions).selectinload(WorkflowTransition.next_state),
                 selectinload(Workflow.transitions).selectinload(WorkflowTransition.action_master),
@@ -284,10 +288,11 @@ class WorkflowService:
         document_states = [
             WorkflowDocumentStateRead(
                 id=state.id,
+                # only_allow_edit_for_name=state.role.name if state.only_allow_edit_for else None,  # Display role name and role ID
                 doc_status=state.doc_status,
                 update_field=state.update_field,
                 update_value=state.update_value,
-                only_allow_edit_for=state.only_allow_edit_for,
+                only_allow_edit_for= state.only_allow_edit_for,
                 message=state.message,
                 is_optional_state=state.is_optional_state,
                 workflow_state_name=state.state.state,
@@ -313,6 +318,7 @@ class WorkflowService:
 
         # Prepare the workflow response
         return WorkflowRead(
+            id=workflow.id,
             data=WorkflowBase(
                 workflow_name=workflow.workflow_name,
                 document_type_id=workflow.document_type_id,
@@ -320,11 +326,12 @@ class WorkflowService:
                 dont_override_status=workflow.dont_override_status,
                 send_email_alert=workflow.send_email_alert,
                 workflow_state_field=workflow.workflow_state_field,
+                # owner=workflow.created_by_username,
+                # modofiied_by=workflow.modified_by_username,
             ),
             document_states=document_states,
             transitions=transitions,
         )
-
 
 
 
