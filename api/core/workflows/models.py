@@ -80,7 +80,6 @@ class WorkflowTransition(Base, table=True):
         sa_relationship_kwargs={"foreign_keys": "[WorkflowTransition.allowed_role_id]"}
     )
 class WorkflowState(Base, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
     state: str = Field(sa_column_kwargs={"nullable": False})
     icon: str = Field(sa_column_kwargs={"nullable": True})
     style: str = Field(sa_column_kwargs={"nullable": True})

@@ -49,8 +49,8 @@ def get_model_names() -> List[str]:
 
 class Base(SQLModel):
     id: Optional[int] = Field(default=None, primary_key=True, sa_column_kwargs={"autoincrement": True})
-    created_by_id: Optional[int] = Field(default=None, foreign_key="user.id")
-    modified_by_id: Optional[int] = Field(default=None, foreign_key="user.id")
+    created_by_id: Optional[int] = Field(default=None, foreign_key="user.id",nullable=True)
+    modified_by_id: Optional[int] = Field(default=None, foreign_key="user.id",nullable=True)
     created_date: datetime = Field(default_factory=datetime.utcnow)
     modified_date: Optional[datetime] = Field(default_factory=datetime.utcnow)  # Allow NULL initially
     disabled: Optional[bool] = Field(default=False)

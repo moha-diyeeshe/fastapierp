@@ -7,11 +7,14 @@ from api.utility.errors import register_all_errors
 from api.utility.middleware import register_middleware
 from api.core.auth.routes import auth_router
 from api.core.menu.routes import menus_router
+from fastapi.staticfiles import StaticFiles
+
 
 from api.core.roles.routes import role_router
 from api.core.permissions.routes import permission_router
 from api.core.user_logs.routes import user_logs_router
 from api.core.workflows.routes import workflow_router
+from api.core.file.routes import file_router
 
 
 # from book.routers import book_router
@@ -37,6 +40,14 @@ app = FastAPI(
     lifespan=life_span
 )
 
+
+
+
+
+app.mount("/static", StaticFiles(directory="uploads"), name="static")
+
+
+
 register_all_errors(app)
 
 register_middleware(app)
@@ -53,5 +64,6 @@ app.include_router(role_router, prefix=f"{version_prefix}/roles", tags=["Roles"]
 app.include_router(permission_router, prefix=f"{version_prefix}/permission", tags=["Permissions"])
 app.include_router(websocket_route, prefix=f"{version_prefix}/ws", tags=["WebSocket"])
 app.include_router(workflow_router, prefix=f"{version_prefix}/workflows", tags=["Workflows"])
+app.include_router(file_router, prefix=f"{version_prefix}/files", tags=["Files"])
 # app.include_router(review_router, prefix=f"{version_prefix}/reviews", tags=["reviews"])
 # app.include_router(tags_router, prefix=f"{version_prefix}/tags", tags=["tags"])
