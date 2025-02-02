@@ -63,7 +63,7 @@ class FileUpdate(BaseModel):
     old_parent: Optional[str] = Field(None, max_length=140, description="Previous parent folder of the file")
 
     class Config:
-        schema_extra = {
+        json_schema_extra = {
             "example": {
                 "folder": "Updated Folder",
                 "is_private": True,
