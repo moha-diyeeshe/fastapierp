@@ -49,7 +49,7 @@ class PaginatedErrorLogsResponse(BaseModel):
     offset: int = Field(..., description="Offset for pagination")
 
     class Config:
-        schema_extra = {
+        json_schema_extra = {
             "example": {
                 "logs": [ErrorLogRead.Config.json_schema_extra['example']],
                 "total": 50,

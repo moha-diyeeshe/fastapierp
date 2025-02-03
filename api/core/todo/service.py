@@ -1,26 +1,70 @@
 import os
-from typing import Optional
+from typing import List, Optional
 from fastapi import HTTPException
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select
 from datetime import datetime
+
+from api.core.activity_log.service import ActivityLogService
+from api.core.todo.schemas import ToDoBase, ToDoRead
 from .models import ToDo
 
-class ToDoService:
-    async def create_todo(self, session: AsyncSession, user_id: int, data: dict) -> ToDo:
-        """Create a new ToDo item with given data."""
-        data.update({
-            "created_by_id": user_id,
-            "modified_by_id": user_id,
-            "created_date": datetime.utcnow(),
-            "modified_date": datetime.utcnow(),
-        })
-        db_todo = ToDo(**data)
-        session.add(db_todo)
-        await session.commit()
-        await session.refresh(db_todo)
-        return db_todo
 
+activity_log_service = ActivityLogService()
+
+
+class ToDoService:
+    async def create_todos(
+    self, 
+    session: AsyncSession, 
+    user_id: int, 
+    todos_data: List[ToDoBase]
+) -> List[ToDoRead]:
+        """Create multiple ToDo items with given data."""
+        todos_to_create = []
+        for idx, todo_data in enumerate(todos_data, start=1):
+            comment = f"Record {idx}: {todo_data.description or 'No description'}"
+            if todo_data.comment:
+                comment = f"{todo_data.comment}\n{comment}"
+
+            todo_dict = todo_data.dict()
+            todo_dict.update({
+                "created_by_id": user_id,
+                "modified_by_id": user_id,
+                "created_date": datetime.utcnow(),
+                "modified_date": datetime.utcnow(),
+                "idx": idx,
+                "comment": comment,
+            })
+            todos_to_create.append(ToDo(**todo_dict))
+
+        session.add_all(todos_to_create)
+        await session.commit()
+
+        
+        # Refresh and convert SQLModel objects to Pydantic models
+        todos_read = []
+        for todo in todos_to_create:
+            await session.refresh(todo)
+            # Convert using the dict and then validate
+            todo_dict = todo.dict()
+            todos_read.append(ToDoRead(**todo_dict))
+       
+        # Serialize the todo_dict before logging
+        serialized_data_after = activity_log_service.serialize_data(todo_dict)
+
+        # Log the activity for each created ToDo
+        await activity_log_service.create_activity_log(
+            session=session,
+            user_id=user_id,
+            action="CREATE",
+            model_name="ToDo",
+            record_id=todo.id,
+            data_after=serialized_data_after,  # Use serialized data
+        )
+        return todos_read
+
+    
     async def get_todo_by_id(self, session: AsyncSession, todo_id: int) -> ToDo:
         """Retrieve a ToDo by its ID."""
         result = await session.exec(select(ToDo).where(ToDo.id == todo_id,ToDo.disabled==False))
@@ -30,17 +74,29 @@ class ToDoService:
         return db_todo
 
     async def update_todo(self, session: AsyncSession, todo_id: int, updates: dict, user_id: int) -> ToDo:
-        """Update ToDo details based on provided updates."""
+        """Update a single ToDo item's details based on provided updates, particularly appending comments."""
         db_todo = await self.get_todo_by_id(session, todo_id)
+        if not db_todo:
+            raise HTTPException(status_code=404, detail="ToDo not found")
+
+        # Special handling for the 'comment' field
+        if 'comment' in updates and updates['comment']:
+            current_comment = db_todo.comment or ""
+            # Append the new comment to the existing one, separated by a newline or other delimiter
+            db_todo.comment = f"{current_comment}\n{updates['comment']}" if current_comment else updates['comment']
+
+        # Update other fields as usual
         for key, value in updates.items():
-            if hasattr(db_todo, key):
+            if key != 'comment' and hasattr(db_todo, key):  # Ensure we do not re-update the comment
                 setattr(db_todo, key, value)
+
         db_todo.modified_date = datetime.utcnow()
         db_todo.modified_by_id = user_id
         session.add(db_todo)
         await session.commit()
         await session.refresh(db_todo)
         return db_todo
+
 
     async def delete_todo(self, session: AsyncSession, todo_id: int, user_id: int) -> bool:
         """Soft delete a ToDo by marking it as disabled."""

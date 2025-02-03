@@ -12,16 +12,20 @@ todo_router = APIRouter()
 todo_service = ToDoService()
 
 # Create a new ToDo
-@todo_router.post("/todos", response_model=ToDoRead, status_code=status.HTTP_201_CREATED)
-async def create_todo(
-    todo_data: ToDoBase,
+@todo_router.post("/todos", response_model=List[ToDoRead], status_code=status.HTTP_201_CREATED)
+async def create_todos_bulk(
+    todos_data: List[ToDoBase],  # Accept a list of ToDoBase objects
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session)
 ):
-    db_todo = await todo_service.create_todo(session=session, user_id=current_user.id, data=todo_data.dict())
-    if not db_todo:
-        raise HTTPException(status_code=500, detail="Failed to create the ToDo")
-    return db_todo
+    db_todos = await todo_service.create_todos(
+        session=session,
+        user_id=current_user.id,
+        todos_data=todos_data
+    )
+    if not db_todos:
+        raise HTTPException(status_code=500, detail="Failed to create the ToDos")
+    return db_todos
 
 # Get a ToDo by ID
 @todo_router.get("/todos/{todo_id}", response_model=ToDoRead)

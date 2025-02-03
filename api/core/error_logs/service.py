@@ -58,7 +58,7 @@ class ErrorLogService:
         logs = result.all()
 
         # Convert each ErrorLog SQLAlchemy model instance to a dictionary suitable for Pydantic validation
-        logs_read = [ErrorLogRead(**log.dict()) for log in logs]  # Ensure that your ErrorLog model has a .dict() method or manually map the fields
+        logs_read = [ErrorLogRead(**log.model_dump()) for log in logs]  # Ensure that your ErrorLog model has a .dict() method or manually map the fields
 
         return logs_read, total
 

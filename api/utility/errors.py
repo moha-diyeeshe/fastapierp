@@ -103,6 +103,7 @@ def register_all_errors(app: FastAPI):
             "method": request.method,
             "status_code": status.HTTP_500_INTERNAL_SERVER_ERROR,
             "trace_id": request.headers.get("trace_id", "N/A"),
+            "exc": exc  # Pass the exception object
         })
         return JSONResponse(
             content={"message": "Database error occurred", "error_code": "database_error"},

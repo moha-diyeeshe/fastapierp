@@ -6,7 +6,6 @@ from api.db.main import Base
 
 
 class DocumentType(Base, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
     document_name: str = Field(sa_column_kwargs={"nullable": False, "unique": True})
     description: Optional[str] = Field(default=None)
 
@@ -14,7 +13,6 @@ class DocumentType(Base, table=True):
 
 
 class Workflow(Base, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
     workflow_name: str = Field(sa_column_kwargs={"nullable": False})
     document_type_id: int = Field(foreign_key="documenttype.id", sa_column_kwargs={"nullable": False})
     is_active: bool = Field(default=True)
@@ -32,7 +30,6 @@ class Workflow(Base, table=True):
 
 
 class WorkflowDocumentState(Base, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
     workflow_id: int = Field(foreign_key="workflow.id")
     state_id: int = Field(foreign_key="workflowstate.id", nullable=False)
     doc_status: int = Field(sa_column_kwargs={"nullable": False})  # Changed to int directly
@@ -51,7 +48,6 @@ class WorkflowDocumentState(Base, table=True):
 
 
 class WorkflowTransition(Base, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
     workflow_id: int = Field(foreign_key="workflow.id", nullable=False)
     state_id: int = Field(foreign_key="workflowstate.id", nullable=False)
     action_id: int = Field(foreign_key="workflowactionmaster.id", nullable=False)  # Corrected foreign key reference
@@ -94,7 +90,6 @@ class WorkflowState(Base, table=True):
 
 
 class WorkflowAction(Base, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
     status: str = Field(nullable=False)
     reference_name: str = Field(nullable=False)
     reference_document_type_id: int = Field(foreign_key="documenttype.id")
@@ -115,7 +110,6 @@ class WorkflowAction(Base, table=True):
 
 # workflow action master
 class WorkflowActionMaster(Base, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
     workflow_action_name: str = Field(sa_column_kwargs={"nullable": False, "unique": True})
 
     # Relationship with transitions
@@ -127,7 +121,6 @@ class WorkflowActionMaster(Base, table=True):
 
 
 class WorkflowActionPermittedRole(Base, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
     workflow_action_id: int = Field(foreign_key="workflowaction.id")
     role_id: int = Field(foreign_key="role.id")
 

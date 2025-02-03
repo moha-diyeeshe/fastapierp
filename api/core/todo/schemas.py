@@ -9,6 +9,7 @@ class ToDoBase(BaseModel):
     date: Optional[datetime] = Field(None, description="Due date for the ToDo")
     allocated_to_id: Optional[int] = Field(None, description="User ID to whom the ToDo is allocated")
     description: Optional[str] = Field(None, description="Detailed description of the ToDo")
+    comment: Optional[str] = Field(None, description="Additional comments for the ToDo")  # Add this field
     reference_type: Optional[str] = Field(None, max_length=140, description="Type of reference document")
     reference_name: Optional[str] = Field(None, max_length=140, description="Name of the reference document")
     role_id: Optional[int] = Field(None, description="Role ID associated with the ToDo")
@@ -26,6 +27,7 @@ class ToDoBase(BaseModel):
                 "date": "2023-10-01T12:00:00",
                 "allocated_to_id": 123,
                 "description": "Complete the project documentation.",
+                "comment": "Initial comment",  # Example comment
                 "reference_type": "Document",
                 "reference_name": "Project Plan",
                 "role_id": 2,
@@ -35,11 +37,14 @@ class ToDoBase(BaseModel):
                 "assignment_rule_id": 3
             }
         }
+
 class ToDoRead(ToDoBase):
     id: int = Field(..., description="Unique identifier of the ToDo")
     created_date: datetime = Field(..., description="Timestamp when the ToDo was created")
     modified_date: Optional[datetime] = Field(None, description="Timestamp when the ToDo was last updated")
-    
+    disabled: Optional[bool] = Field(None, description="Whether the ToDo is disabled")
+    allocated_to_id: Optional[int] = Field(None, description="User ID to whom the ToDo is allocated")
+    idx: Optional[int] = Field(None, description="Index of the ToDo in a sequence")
 
     class Config:
         json_schema_extra = {
@@ -47,10 +52,12 @@ class ToDoRead(ToDoBase):
                 "id": 1,
                 "created_date": "2023-10-01T12:00:00",
                 "modified_date": "2023-10-02T12:00:00",
+                "disabled": False,
+                "allocated_to_id": 123,
+                "idx": 1,
                 **ToDoBase.Config.json_schema_extra['example']
             }
         }
-
 
 class ToDoUpdate(BaseModel):
     status: Optional[str] = Field(None, max_length=140, description="Update the current status of the ToDo")
@@ -58,6 +65,7 @@ class ToDoUpdate(BaseModel):
     color: Optional[str] = Field(None, max_length=140, description="Update the color code for the ToDo")
     date: Optional[datetime] = Field(None, description="Update the due date for the ToDo")
     description: Optional[str] = Field(None, description="Update the detailed description of the ToDo")
+    comment: Optional[str] = Field(None, description="Update the detailed description of the ToDo")
     reference_type: Optional[str] = Field(None, max_length=140, description="Update the type of reference document")
     reference_name: Optional[str] = Field(None, max_length=140, description="Update the name of the reference document")
     sender: Optional[str] = Field(None, max_length=140, description="Update the sender of the ToDo if applicable")
