@@ -7,7 +7,9 @@ class ErrorLogBase(BaseModel):
     full_traceback: Optional[str] = Field(..., description="The detailed error message")
     method: Optional[str] = Field(None, max_length=140, description="HTTP method causing the error")
     path: Optional[str] = Field(None, max_length=140, description="Request path where the error occurred")
+    file: Optional[str] = Field(None, max_length=140, description="the file that the error occurred")
     status_code: Optional[int] = Field(None, description="HTTP status code returned")
+    line: Optional[int] = Field(None, description="teh line number of that error ")
     trace_id: Optional[str] = Field(None, max_length=140, description="Trace ID for correlating logs")
 
     class Config:

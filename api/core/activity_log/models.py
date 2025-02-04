@@ -16,6 +16,7 @@ class ActivityLog(SQLModel, table=True):
     timestamp: datetime = Field(default_factory=datetime.utcnow)
     data_before: Optional[Dict[str, Any]] = Field(default=None, sa_column=Column(JSON))
     data_after: Optional[Dict[str, Any]] = Field(default=None, sa_column=Column(JSON))
+    # created_at = Field(default_factory=datetime.utcnow)
     disabled: Optional[bool] = Field(default=False)
 
     

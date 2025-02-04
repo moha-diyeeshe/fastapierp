@@ -27,7 +27,7 @@ class ToDoService:
             if todo_data.comment:
                 comment = f"{todo_data.comment}\n{comment}"
 
-            todo_dict = todo_data.dict()
+            todo_dict = todo_data.model_dump()
             todo_dict.update({
                 "created_by_id": user_id,
                 "modified_by_id": user_id,
@@ -78,6 +78,10 @@ class ToDoService:
         db_todo = await self.get_todo_by_id(session, todo_id)
         if not db_todo:
             raise HTTPException(status_code=404, detail="ToDo not found")
+        
+
+        # Save the data before the update
+        data_before = db_todo.model_dump()
 
         # Special handling for the 'comment' field
         if 'comment' in updates and updates['comment']:
@@ -95,6 +99,34 @@ class ToDoService:
         session.add(db_todo)
         await session.commit()
         await session.refresh(db_todo)
+        
+        # Save the data after the update
+        data_after = db_todo.model_dump()
+
+        # Serialize the data before and after the update
+        serialized_data_before = activity_log_service.serialize_data(data_before)
+        serialized_data_after = activity_log_service.serialize_data(data_after)
+
+
+        print("Logging Update Activity - Before:", serialized_data_before)
+        print("Logging Update Activity - After:", serialized_data_after)
+
+
+        try:
+            # Ensure logging happens inside try block
+            await activity_log_service.create_activity_log(
+                session=session,
+                user_id=user_id,
+                action="UPDATE",
+                model_name="ToDo",
+                record_id=todo_id,
+                data_before=serialized_data_before,  # Log the data before the update
+                data_after=serialized_data_after,    # Log the data after the update
+            )
+        except Exception as e:
+            print(f"Failed to log update activity: {e}")
+
+
         return db_todo
 
 
@@ -103,11 +135,30 @@ class ToDoService:
         db_todo = await self.get_todo_by_id(session, todo_id)
         if db_todo.disabled:
             return False
+        
+        data_before = db_todo.model_dump()
+
+
         db_todo.disabled = True
         db_todo.modified_by_id = user_id
         db_todo.modified_date = datetime.utcnow()
         session.add(db_todo)
         await session.commit()
+        # Serialize data for logging
+        serialized_data_before = activity_log_service.serialize_data(data_before)
+        serialized_data_after = activity_log_service.serialize_data(db_todo.model_dump())
+
+        # Log the delete action
+        await activity_log_service.create_activity_log(
+            session=session,
+            user_id=user_id,
+            action="DELETE",  # Mark as DELETE
+            model_name="ToDo",
+            record_id=todo_id,
+            data_before=serialized_data_before,
+            data_after=serialized_data_after,  # Still logs soft-deleted state
+        )
+
         return True
 
     async def get_all_todos(self, session: AsyncSession, skip: int = 0, limit: int = 10, search_query: Optional[str] = None) -> list[ToDo]:

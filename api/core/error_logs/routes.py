@@ -1,7 +1,7 @@
 from typing import Optional
 from fastapi import APIRouter, FastAPI, Depends, Query
 from sqlmodel.ext.asyncio.session import AsyncSession
-from api.core.error_logs.schema import PaginatedErrorLogsResponse
+from api.core.error_logs.schema import ErrorLogRead, PaginatedErrorLogsResponse
 from api.core.error_logs.service import ErrorLogService
 from api.db.main import get_session
 
@@ -20,6 +20,14 @@ async def read_error_logs(
     logs, total = await error_log_service.get_all_error_logs(session, skip, limit, search_query)
     return PaginatedErrorLogsResponse(logs=logs, total=total, limit=limit, offset=skip)
 
+@error_log_router.get("/error-logs/{log_id}", response_model=ErrorLogRead)
+async def read_error_log_by_id(
+    log_id: int,
+    session: AsyncSession = Depends(get_session),
+):
+    """Retrieve a single ErrorLog by its ID."""
+    error_log = await error_log_service.get_error_log_by_id(session, log_id)
+    return ErrorLogRead(**error_log.model_dump())  # Ensure conversion to Pydantic model
 
 
 @error_log_router.get("/test/error")

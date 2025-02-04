@@ -90,18 +90,3 @@ class ActivityLogService:
         """Retrieve a specific activity log by its ID."""
         result = await session.execute(select(ActivityLog).where(ActivityLog.id == log_id))
         return result.scalars().first()
-
-    async def disable_activity_log(
-        self,
-        session: AsyncSession,
-        log_id: int,
-    ) -> bool:
-        """Disable an activity log by marking it as disabled."""
-        activity_log = await self.get_activity_log_by_id(session, log_id)
-        if not activity_log:
-            return False
-
-        activity_log.disabled = True
-        session.add(activity_log)
-        await session.commit()
-        return True

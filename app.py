@@ -17,6 +17,7 @@ from api.core.workflows.routes import workflow_router
 from api.core.file.routes import file_router
 from api.core.todo.routes import todo_router 
 from api.core.error_logs.routes import error_log_router
+from api.core.activity_log.routes import activity_log_router
 
 
 # from book.routers import book_router
@@ -68,6 +69,7 @@ app.include_router(websocket_route, prefix=f"{version_prefix}/ws", tags=["WebSoc
 app.include_router(workflow_router, prefix=f"{version_prefix}/workflows", tags=["Workflows"])
 app.include_router(file_router, prefix=f"{version_prefix}/files", tags=["Files"])
 app.include_router(todo_router, prefix=f"{version_prefix}/todo", tags=["TODOS"])
-app.include_router(error_log_router, prefix=f"{version_prefix}/Error Logs", tags=["Errors"])
+app.include_router(error_log_router, prefix=f"{version_prefix}/error-ogs", tags=["Errors"])
+app.include_router(activity_log_router, prefix=f"{version_prefix}/logs", tags=["Activity Logs"])
 # app.include_router(review_router, prefix=f"{version_prefix}/reviews", tags=["reviews"])
 # app.include_router(tags_router, prefix=f"{version_prefix}/tags", tags=["tags"])

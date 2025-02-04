@@ -63,7 +63,7 @@ async def update_todo(
     return updated_todo
 
 # Delete a ToDo
-@todo_router.delete("/todos/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
+@todo_router.delete("/todos/{todo_id}", status_code=status.HTTP_200_OK)
 async def delete_todo_route(
     todo_id: int,
     session: AsyncSession = Depends(get_session),
@@ -72,7 +72,9 @@ async def delete_todo_route(
     success = await todo_service.delete_todo(session, todo_id, user_id=current_user.id)
     if not success:
         raise HTTPException(status_code=404, detail="ToDo not found or already disabled")
+    
     return {"message": "ToDo deleted successfully"}
+
 
 # Get all ToDos with pagination
 @todo_router.get("/todos", response_model=PaginatedToDosResponse)
