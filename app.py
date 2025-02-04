@@ -46,7 +46,7 @@ app = FastAPI(
 
 
 
-app.mount("/static", StaticFiles(directory="uploads"), name="static")
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 

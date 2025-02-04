@@ -33,7 +33,7 @@ class FileService:
         
     ) -> File:
         """Create a new file record in the database with all metadata."""
-        upload_dir = os.path.join("uploads", folder)
+        upload_dir = os.path.join("static", folder)
         file_path = await self.save_uploaded_file(file, upload_dir)
         file_size = os.path.getsize(file_path)
         content_hash = await self.calculate_file_hash(file_path)
