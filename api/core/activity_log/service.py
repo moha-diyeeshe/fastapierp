@@ -1,3 +1,4 @@
+from pydantic import BaseModel
 from sqlmodel import select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Optional, Dict, Any
@@ -34,8 +35,13 @@ class ActivityLogService:
         await session.refresh(activity_log)
         return activity_log
 
-    def serialize_data(self, data: Dict[str, Any]) -> Dict[str, Any]:
-        """Recursively convert datetime objects to strings in a dictionary."""
+    def serialize_data(self, data: Any) -> Dict[str, Any]:
+        """Recursively convert datetime objects to strings and serialize objects in a dictionary or model."""
+        if isinstance(data, BaseModel):
+            data = data.dict()  # Convert Pydantic model to dictionary
+        elif not isinstance(data, dict):
+            raise ValueError("Unsupported data type for serialization")
+
         serialized = {}
         for key, value in data.items():
             if isinstance(value, datetime):
@@ -66,7 +72,7 @@ class ActivityLogService:
         if start_date:
             query = query.where(ActivityLog.timestamp >= start_date)
         if end_date:
-            query = query.where(ActivityLog.timestamp <= end_date)
+            query = query.where(ActivityLog.timestamp <= end_date)  
         if user_id:
             query = query.where(ActivityLog.user_id == user_id)
         if action:

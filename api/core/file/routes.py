@@ -15,7 +15,7 @@ file_service = FileService()
 @file_router.post("/upload", response_model=FileRead)
 async def upload_file(
     file: UploadFile = File(...),
-    folder: str = Form(default="default_folder"),
+    folder: str = Form(default="home"),
     is_private: bool = Form(default=False),
     attached_to_name: Optional[str] = Form(None),
     module: Optional[str] = Form(None),

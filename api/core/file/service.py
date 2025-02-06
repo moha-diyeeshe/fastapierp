@@ -5,7 +5,14 @@ from fastapi import UploadFile, HTTPException
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select
 from datetime import datetime
+
+from api.core.activity_log.service import ActivityLogService
 from .models import File
+from sqlalchemy.exc import SQLAlchemyError
+
+
+activity_log_service = ActivityLogService()
+
 
 class FileService:
     async def save_uploaded_file(self, file: UploadFile, upload_dir: str) -> str:
@@ -62,6 +69,20 @@ class FileService:
         session.add(db_file)
         await session.commit()
         await session.refresh(db_file)
+
+
+         # Serialize the todo_dict before logging
+        serialized_data_after = activity_log_service.serialize_data(db_file)
+
+        # Log the activity for each created ToDo
+        await activity_log_service.create_activity_log(
+            session=session,
+            user_id=user_id,
+            action="CREATE",
+            model_name="File",
+            record_id=db_file.id,
+            data_after=serialized_data_after,  # Use serialized data
+        )
         return db_file
 
 
@@ -99,23 +120,64 @@ class FileService:
 
 
 
-    async def update_file(self, session: AsyncSession, file_id: int, file_data: dict,user_id:int) -> File:
+    
+    async def update_file(self, session: AsyncSession, file_id: int, file_data: dict, user_id: int) -> File:
         """Update a file's metadata."""
-        db_file = await self.get_file_by_id(session, file_id)
-        allowed_updates = ['folder', 'is_private', 'attached_to_name', 'module', 'attached_to_doctype', 'attached_to_field', 'old_parent']  # Define which fields can be updated
-        for key, value in file_data.items():
-            if key in allowed_updates and hasattr(db_file, key):
-                setattr(db_file, key, value)
-        db_file.modified_date = datetime.utcnow()
-        db_file.modified_by_id = user_id
-        session.add(db_file)
-        await session.commit()
-        await session.refresh(db_file)
-        return db_file
+        try:
+            db_file = await self.get_file_by_id(session, file_id)
+            allowed_updates = ['folder', 'is_private', 'attached_to_name', 'module', 'attached_to_doctype', 'attached_to_field', 'old_parent']
+            
+            # Save the data before the update
+            data_before = db_file.model_dump()  # Assuming using Pydantic or similar method to dump model data
+            
+            # Update allowed fields
+            for key, value in file_data.items():
+                if key in allowed_updates and hasattr(db_file, key):
+                    setattr(db_file, key, value)
+            
+            db_file.modified_date = datetime.utcnow()
+            db_file.modified_by_id = user_id
+            session.add(db_file)
+            await session.commit()
+            await session.refresh(db_file)
+            
+            # Save the data after the update
+            data_after = db_file.model_dump()
+            
+            # Serialize the data before and after the update
+            serialized_data_before = activity_log_service.serialize_data(data_before)
+            serialized_data_after = activity_log_service.serialize_data(data_after)
+            
+            print("Logging Update Activity - Before:", serialized_data_before)
+            print("Logging Update Activity - After:", serialized_data_after)
+            
+            # Create activity log
+            await activity_log_service.create_activity_log(
+                session=session,
+                user_id=user_id,
+                action="UPDATE",
+                model_name="File",
+                record_id=db_file.id,  # Ensure this is the ID, not the object
+                data_before=serialized_data_before,
+                data_after=serialized_data_after,
+            )
+            
+            return db_file
+        except SQLAlchemyError as e:
+            await session.rollback()
+            print(f"Database error during file update: {e}")
+            raise
+        except Exception as e:
+            print(f"Failed to update file metadata: {e}")
+            raise
+
+
+
 
     async def delete_file(self, session: AsyncSession, file_id: int,user_id:int) -> bool:
         """Soft delete a file by its ID."""
         db_file = await self.get_file_by_id(session, file_id)  # Correct usage with 'self'
+        data_before = db_file.model_dump()
         if db_file.disabled:  # If there's a flag for disabled
             return False
         db_file.disabled = True
@@ -123,6 +185,28 @@ class FileService:
         db_file.modified_date = datetime.utcnow()
         session.add(db_file)
         await session.commit()
+         # Save the data after the update
+        data_after = db_file.model_dump()
+            
+        # Serialize the data before and after the update
+        serialized_data_before = activity_log_service.serialize_data(data_before)            
+        serialized_data_after = activity_log_service.serialize_data(data_after)
+            
+        print("Logging Update Activity - Before:", serialized_data_before)
+        print("Logging Update Activity - After:", serialized_data_after)
+             
+            # Create activity log
+        await activity_log_service.create_activity_log(
+            session=session,
+            user_id=user_id,
+            action="UPDATE",
+            model_name="File",
+            record_id=db_file.id,  # Ensure this is the ID, not the object
+            data_before=serialized_data_before,
+            data_after=serialized_data_after,
+            )
+            
+            
         return True
 
     async def get_files_by_folder(self,session: AsyncSession, folder: str) -> list[File]:

@@ -24,7 +24,7 @@ class ErrorLogService:
 
         # Create the error log object
         error_log = ErrorLog(
-            error=str(exc),
+            error=str(exc),     # the important part of the error
             full_traceback=full_traceback,  # Storing the complete traceback
             path=log_data.get("path", ""),
             method=log_data.get("method", ""),
